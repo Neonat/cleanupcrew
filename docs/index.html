@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8fc">
+  <meta name="description" content="Watch Cleanup Crew group related Downloads with a rule you define.">
+  <title>Watch Cleanup Crew</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f8fc; color: #14283d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    a { color: #126399; }
+    a:focus-visible, video:focus-visible { outline: 3px solid #139fae; outline-offset: 4px; }
+    .shell { width: min(100% - 2rem, 1100px); margin: auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
+    .brand { color: #14283d; font-size: 1.05rem; font-weight: 750; letter-spacing: -.02em; text-decoration: none; }
+    .repo { font-size: .9rem; font-weight: 600; text-underline-offset: 3px; }
+    main { padding: clamp(2rem, 5vw, 4.5rem) 0 5rem; }
+    .eyebrow { color: #0b7d8b; font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { max-width: 780px; margin: .65rem 0 .8rem; font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 1.04; letter-spacing: -.055em; }
+    .intro { max-width: 700px; margin: 0 0 2rem; color: #43566b; font-size: clamp(1rem, 1.5vw, 1.18rem); line-height: 1.6; }
+    .player { margin: 0 0 3rem; scroll-margin-top: 1.5rem; }
+    .frame { overflow: hidden; border: 1px solid #d5e2ec; border-radius: 18px; background: #dbeaf3; box-shadow: 0 18px 54px rgba(22, 61, 92, .13); }
+    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #dbeaf3; }
+    .under { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: .9rem; }
+    h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
+    .duration { color: #607287; font-size: .9rem; white-space: nowrap; }
+    .copy { margin: .65rem 0 0; color: #52657a; line-height: 1.55; }
+    .secondary { max-width: 770px; }
+    footer { border-top: 1px solid #dce5ed; padding: 1.4rem 0 2rem; color: #64758a; font-size: .86rem; line-height: 1.5; }
+    @media (max-width: 640px) { .shell { width: min(100% - 1.25rem, 1100px); } .frame { border-radius: 10px; } .under { align-items: start; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <a class="brand" href="./">Cleanup Crew</a>
+      <a class="repo" href="https://github.com/Neonat/cleanupcrew-public">View the Mac app on GitHub ↗</a>
+    </header>
+    <main>
+      <p class="eyebrow">Native macOS app · personal project</p>
+      <h1>You know they belong together.<br>Now Cleanup Crew does too.</h1>
+      <p class="intro">A rule you create can group related downloads across file types. Watch a fictional Lantern Festival project move from a crowded Downloads folder into a folder you can understand.</p>
+      <section class="player" id="demo" aria-labelledby="demo-heading">
+        <div class="frame">
+          <video controls playsinline preload="metadata" poster="media/lantern-festival-cover.png" aria-label="Cleanup Crew 24-second product demo">
+            <source src="media/lantern-festival-demo.mp4" type="video/mp4">
+            Your browser cannot play this video. <a href="media/lantern-festival-demo.mp4">Download the demo MP4</a>.
+          </video>
+        </div>
+        <div class="under"><h2 id="demo-heading">The full demo</h2><span class="duration">24 seconds · with sound</span></div>
+        <p class="copy">Preview where files will go, move them, and leave uncertain items for review. Nothing is deleted.</p>
+      </section>
+      <section class="player secondary" id="reel" aria-labelledby="reel-heading">
+        <div class="frame">
+          <video controls playsinline preload="metadata" poster="media/lantern-festival-cover.png" aria-label="Cleanup Crew 12-second product reel">
+            <source src="media/lantern-festival-reel.mp4" type="video/mp4">
+            Your browser cannot play this video. <a href="media/lantern-festival-reel.mp4">Download the reel MP4</a>.
+          </video>
+        </div>
+        <div class="under"><h2 id="reel-heading">The quick reel</h2><span class="duration">12 seconds · with sound</span></div>
+      </section>
+    </main>
+    <footer>
+      Fictional files and original illustrations. Music: <a href="https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/">“Happy Dance” by HoliznaCC0</a>, CC0 1.0. <a href="https://github.com/Neonat/cleanupcrew-public/blob/main/docs/media/README.md">Media details</a>.
+    </footer>
+  </div>
+</body>
+</html>
