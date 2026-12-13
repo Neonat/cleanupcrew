@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep source archives small. A normal Git checkout still includes the demo videos.
+docs/media/*.mp4 export-ignore
