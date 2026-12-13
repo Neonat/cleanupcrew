@@ -259,7 +259,7 @@ private struct RuleEditor: View {
 
         return HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text(file.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(ReportText.visible(file.lastPathComponent)).lineLimit(1).truncationMode(.middle)
                 Text(metadata.hosts.isEmpty ? "No website recorded" : metadata.hosts.joined(separator: ", "))
                     .lineLimit(1)
                     .foregroundStyle(.secondary)

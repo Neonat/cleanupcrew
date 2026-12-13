@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var rules: [SortRule] = []
     @State private var ruleLoadError: String?
     @State private var generatedGuide: URL?
+    @State private var reportPreview: ReportPreview?
     @State private var deletionCandidates: [DeletionCandidate] = []
     @State private var appLeftoverCandidates: [AppLeftoverCandidate] = []
     @State private var quarantinedAppLeftovers: [QuarantinedAppLeftover] = []
@@ -33,6 +34,25 @@ struct ContentView: View {
             }
         }
         .onAppear(perform: loadRules)
+        .sheet(item: $reportPreview) { report in
+            VStack(alignment: .leading, spacing: 14) {
+                Text(report.url.lastPathComponent).font(.headline)
+                ScrollView([.horizontal, .vertical]) {
+                    Text(verbatim: report.content)
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                HStack {
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([report.url]) }
+                    Spacer()
+                    Button("Done") { reportPreview = nil }
+                        .keyboardShortcut(.cancelAction)
+                }
+            }
+            .padding(20)
+            .frame(minWidth: 680, idealWidth: 800, minHeight: 400, idealHeight: 520)
+        }
     }
 
     private var sidebar: some View {
@@ -72,7 +92,7 @@ struct ContentView: View {
             }
 
             HStack(spacing: 8) {
-                Text(downloadsURL.path)
+                Text(ReportText.visible(downloadsURL.path))
                     .font(.system(.body, design: .monospaced))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -199,7 +219,7 @@ struct ContentView: View {
             .disabled(sortReportURL == nil && sortMoveLogURL == nil)
 
             Button {
-                NSWorkspace.shared.open(codexSortURL())
+                showFolder(codexSortURL())
             } label: {
                 Label("Open Sort Folder", systemImage: "folder")
             }
@@ -253,10 +273,10 @@ struct ContentView: View {
 
         return Table(visiblePlan, selection: $selectedSortItemID) {
             TableColumn("Name") { item in
-                Text(item.filename)
+                Text(ReportText.visible(item.filename))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .help(item.filename)
+                    .help(ReportText.visible(item.filename))
             }
             .width(min: 140, ideal: 230)
 
@@ -269,19 +289,19 @@ struct ContentView: View {
 
             TableColumn("Planned Destination") { item in
                 let path = item.destination?.relativePath(from: downloadsURL) ?? "Stays in place"
-                Text(path)
+                Text(ReportText.visible(path))
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .foregroundStyle(item.isMovable ? .primary : .secondary)
-                    .help(path)
+                    .help(ReportText.visible(path))
             }
             .width(min: 145, ideal: 240)
 
             TableColumn("Reason") { item in
-                Text(item.note)
+                Text(ReportText.visible(item.note))
                     .lineLimit(1)
                     .foregroundStyle(.secondary)
-                    .help(item.note)
+                    .help(ReportText.visible(item.note))
             }
             .width(min: 140, ideal: 245)
         }
@@ -308,26 +328,26 @@ struct ContentView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 6) {
-                Text(item.filename)
+                Text(ReportText.visible(item.filename))
                     .font(.headline)
                     .textSelection(.enabled)
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
                     GridRow(alignment: .top) {
                         Text("From")
                             .foregroundStyle(.secondary)
-                        Text(item.source.path)
+                        Text(ReportText.visible(item.source.path))
                             .font(.system(.caption, design: .monospaced))
                     }
                     GridRow(alignment: .top) {
                         Text("Planned destination")
                             .foregroundStyle(.secondary)
-                        Text(item.destination?.path ?? "Stays in place")
+                        Text(ReportText.visible(item.destination?.path ?? "Stays in place"))
                             .font(.system(.caption, design: .monospaced))
                     }
                     GridRow(alignment: .top) {
                         Text("Reason")
                             .foregroundStyle(.secondary)
-                        Text(item.note)
+                        Text(ReportText.visible(item.note))
                     }
                     GridRow(alignment: .top) {
                         Text("Size")
@@ -376,7 +396,7 @@ struct ContentView: View {
                         .foregroundStyle(color(for: candidate.tier))
                 }
                 TableColumn("Name") { candidate in
-                    Text(candidate.filename)
+                    Text(ReportText.visible(candidate.filename))
                         .lineLimit(1)
                 }
                 TableColumn("Size") { candidate in
@@ -388,7 +408,7 @@ struct ContentView: View {
                         .lineLimit(1)
                 }
                 TableColumn("Keep Hint") { candidate in
-                    Text(candidate.keepHint)
+                    Text(ReportText.visible(candidate.keepHint))
                         .lineLimit(1)
                         .foregroundStyle(.secondary)
                 }
@@ -415,7 +435,7 @@ struct ContentView: View {
                 .disabled(isWorking || appLeftoverCandidates.filter { $0.tier != .manualReview }.isEmpty)
 
                 Button {
-                    NSWorkspace.shared.open(appLeftoverQuarantineURL())
+                    showFolder(appLeftoverQuarantineURL())
                 } label: {
                     Label("Open Quarantine", systemImage: "folder")
                 }
@@ -455,7 +475,7 @@ struct ContentView: View {
                             .foregroundStyle(color(for: candidate.tier))
                     }
                     TableColumn("Name") { candidate in
-                        Text(candidate.filename)
+                        Text(ReportText.visible(candidate.filename))
                             .lineLimit(1)
                     }
                     TableColumn("Size") { candidate in
@@ -463,7 +483,7 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
                     TableColumn("Path") { candidate in
-                        Text(candidate.path.path)
+                        Text(ReportText.visible(candidate.path.path))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -490,7 +510,7 @@ struct ContentView: View {
                             .foregroundStyle(color(for: item.tier))
                     }
                     TableColumn("Name") { item in
-                        Text(item.filename)
+                        Text(ReportText.visible(item.filename))
                             .lineLimit(1)
                     }
                     TableColumn("Size") { item in
@@ -498,12 +518,12 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
                     TableColumn("Restore To") { item in
-                        Text(item.originalPath.path)
+                        Text(ReportText.visible(item.originalPath.path))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
                     TableColumn("Quarantine Path") { item in
-                        Text(item.quarantinePath.path)
+                        Text(ReportText.visible(item.quarantinePath.path))
                             .lineLimit(1)
                             .truncationMode(.middle)
                     }
@@ -520,7 +540,7 @@ struct ContentView: View {
                     .font(.headline)
                 Spacer()
                 Button {
-                    NSWorkspace.shared.open(logsURL())
+                    showFolder(logsURL())
                 } label: {
                     Label("Open Logs Folder", systemImage: "folder")
                 }
@@ -659,10 +679,30 @@ struct ContentView: View {
         }
     }
 
+    private struct ReportPreview: Identifiable {
+        let url: URL
+        let content: String
+        var id: URL { url }
+    }
+
     private func openSortFile(_ url: URL?) {
         guard let url else { return }
-        if !NSWorkspace.shared.open(url) {
-            NSWorkspace.shared.activateFileViewerSelecting([url])
+        let content: String
+        do {
+            let data = try SafeFiles.read(url, limit: 2 * 1024 * 1024)
+            guard let text = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+            content = text
+        } catch {
+            content = "Preview requires a regular UTF-8 file up to 2 MB. Check the file in Finder."
+        }
+        reportPreview = ReportPreview(url: url, content: content)
+    }
+
+    private func showFolder(_ url: URL) {
+        guard (try? SafeFiles.validateDirectory(url, under: url)) != nil,
+              NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path) else {
+            operationSummary.message = "Could not show that folder in Finder."
+            return
         }
     }
 

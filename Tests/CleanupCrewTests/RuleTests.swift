@@ -11,12 +11,6 @@ struct RuleTests {
         return rule
     }
 
-    private func temporaryFolder() throws -> URL {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
-        return folder
-    }
-
     @Test func phrasesMatchWholeWordsAcrossSeparators() throws {
         let matcher = try RuleMatcher(rules: [rule("Blue Ridge")])
         for name in ["BlueRidge sketch.pdf", "BLUE_ridge.pdf", "team-blue-ridge.png"] {

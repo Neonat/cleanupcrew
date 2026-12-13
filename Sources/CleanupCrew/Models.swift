@@ -74,7 +74,7 @@ struct FileIdentity: Hashable {
             guard let path else { return false }
             return lstat(path, &info) == 0
         }
-        guard found, info.st_mode & S_IFMT != S_IFLNK else { return nil }
+        guard found, [S_IFREG, S_IFDIR].contains(info.st_mode & S_IFMT) else { return nil }
         volume = info.st_dev
         file = info.st_ino
         size = info.st_size
@@ -179,9 +179,21 @@ extension URL {
         }
     }
 
+    // Directory enumeration expands the system links /var and /tmp even if the picker doesn't.
+    // Do not resolve any other links when checking a folder boundary.
+    var localPath: String {
+        let value = path
+        if value == "/var" || value.hasPrefix("/var/") || value == "/tmp" || value.hasPrefix("/tmp/") {
+            return "/private" + value
+        }
+        return value
+    }
+
+    var localComponents: [String] { (localPath as NSString).pathComponents }
+
     func relativePath(from root: URL) -> String {
-        let rootComponents = root.pathComponents
-        let components = pathComponents
+        let rootComponents = root.localComponents
+        let components = localComponents
         guard components.starts(with: rootComponents) else { return lastPathComponent }
         return components.dropFirst(rootComponents.count).joined(separator: "/")
     }

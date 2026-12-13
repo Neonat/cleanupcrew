@@ -13,14 +13,19 @@ enum CleanupError: Error, LocalizedError {
         case .codexSortMissing(let url):
             "Codex Sort folder does not exist yet: \(url.path)"
         case .unsafeSortPath(let url):
-            "The sort output path is a link or is not a folder: \(url.path)"
+            "Cleanup Crew could not verify this path: \(ReportText.visible(url.path))"
         }
     }
 }
 
 actor CleanupEngine {
     private let fileManager = FileManager.default
-    private let homeURL = FileManager.default.homeDirectoryForCurrentUser
+    private let homeURL: URL
+
+    init(homeURL: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        self.homeURL = URL(fileURLWithPath: homeURL.localPath, isDirectory: true)
+    }
+
     private let protectedTopLevel = Set([
         "Personal_Admin_Sensitive", SortCategory.personalAdmin.rawValue, SortCategory.school.rawValue,
         SortCategory.projects.rawValue, SortCategory.custom.rawValue, "_Delete Review", "_CleanupCrew Logs",
@@ -44,8 +49,9 @@ actor CleanupEngine {
             throw CleanupError.downloadsMissing(downloadsURL)
         }
 
+        try SafeFiles.validateDirectory(downloadsURL, under: downloadsURL)
         let sortURL = downloadsURL.appendingPathComponent("Codex Sort", isDirectory: true)
-        try validateSortDirectory(sortURL, from: sortURL)
+        try SafeFiles.validateDirectory(sortURL, under: sortURL)
         let urls = try fileManager.contentsOfDirectory(
             at: downloadsURL,
             includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey, .fileSizeKey],
@@ -58,7 +64,7 @@ actor CleanupEngine {
             guard let destination = item.destination else { return item }
 
             do {
-                try validateSortDirectory(destination.deletingLastPathComponent(), from: sortURL)
+                try SafeFiles.validateDirectory(destination.deletingLastPathComponent(), under: sortURL)
             } catch {
                 return SortPlanItem(source: item.source, destination: nil, category: .review,
                                     note: error.localizedDescription, size: item.size, modified: item.modified, identity: item.identity)
@@ -78,13 +84,13 @@ actor CleanupEngine {
 
     func executeSort(plan: [SortPlanItem], logsURL: URL) throws -> OperationSummary {
         let sortURL = logsURL.deletingLastPathComponent()
-        try validateSortDirectory(logsURL, from: sortURL)
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(logsURL, under: sortURL)
+        try SafeFiles.createDirectory(logsURL)
         let logURL = logsURL.appendingPathComponent(sortReportName("sort-log", extension: "csv"))
-        try writeCSV([["status", "source", "destination", "category", "reason", "result"]], to: logURL)
-        let log = try FileHandle(forWritingTo: logURL)
+        let log = try SafeFiles.createFile(logURL)
         defer { try? log.close() }
-        try log.seekToEnd()
+        let headers = ["status", "source", "destination", "category", "reason", "result"]
+        try log.write(contentsOf: Data(headers.map(ReportText.csvCell).joined(separator: ",").utf8))
         var summary = OperationSummary(title: "Sort", scanned: plan.count, logURL: logURL)
 
         for item in plan {
@@ -93,7 +99,9 @@ actor CleanupEngine {
                 do {
                     let freshSource = URL(fileURLWithPath: item.source.path)
                     let current = resourceValues(freshSource)
-                    try validateSortDirectory(destination.deletingLastPathComponent(), from: sortURL)
+                    guard item.source.deletingLastPathComponent().localPath == sortURL.deletingLastPathComponent().localPath,
+                          sortURL.lastPathComponent == "Codex Sort" else { throw CleanupError.unsafeSortPath(item.source) }
+                    try SafeFiles.validateDirectory(destination.deletingLastPathComponent(), under: sortURL)
                     if item.identity == nil || FileIdentity(freshSource) != item.identity
                         || current.isSymbolicLink || current.isAlias || current.isHidden
                         || current.size != item.size || current.modified != item.modified {
@@ -104,8 +112,8 @@ actor CleanupEngine {
                         summary.conflicts += 1
                         result = ("skipped", "The previewed destination is now occupied. Scan again.")
                     } else {
-                        try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                        try fileManager.moveItem(at: item.source, to: destination)
+                        try SafeFiles.createDirectory(destination.deletingLastPathComponent())
+                        try SafeFiles.move(item.source, to: destination, expected: item.identity)
                         summary.moved += 1
                         result = ("moved", "Moved to the previewed path.")
                     }
@@ -118,21 +126,21 @@ actor CleanupEngine {
                 result = ("skipped", "Left in place.")
             }
             let row = [result.status, item.source.path, item.destination?.path ?? "", item.category.rawValue, item.note, result.detail]
-            try log.write(contentsOf: Data(("\n" + row.map(csvEscape).joined(separator: ",")).utf8))
+            try log.write(contentsOf: Data(("\n" + row.map(ReportText.csvCell).joined(separator: ",")).utf8))
         }
         return summary
     }
 
     func writeSortReport(plan: [SortPlanItem], downloadsURL: URL, logsURL: URL) throws -> URL {
-        try validateSortDirectory(logsURL, from: logsURL.deletingLastPathComponent())
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(logsURL, under: logsURL.deletingLastPathComponent())
+        try SafeFiles.createDirectory(logsURL)
         let reportURL = logsURL.appendingPathComponent(sortReportName("sort-preview", extension: "txt"))
         let byCategory = Dictionary(grouping: plan, by: \.category)
         let proposed = plan.filter(\.isMovable).count
 
         var lines = [
             "Cleanup Crew Sort Preview", "",
-            downloadsURL.path,
+            ReportText.visible(downloadsURL.path),
             "\(plan.count) scanned  |  \(proposed) proposed moves  |  \(plan.count - proposed) stay in place",
             "",
             "Paths below are relative to the selected folder. No files moved during this preview."
@@ -142,19 +150,19 @@ actor CleanupEngine {
             lines += ["", "\(category.rawValue) (\(items.count))", category.description, ""]
             for item in items {
                 let source = item.source.relativePath(from: downloadsURL)
-                let destination = item.destination.map { String(reflecting: $0.relativePath(from: downloadsURL)) } ?? "Stays in place"
-                lines.append("\(String(reflecting: source)) → \(destination)")
-                lines.append("  \(item.note)")
+                let destination = item.destination.map { String(reflecting: ReportText.visible($0.relativePath(from: downloadsURL))) } ?? "Stays in place"
+                lines.append("\(String(reflecting: ReportText.visible(source))) → \(destination)")
+                lines.append("  \(ReportText.visible(item.note))")
             }
         }
-        try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: reportURL, options: .withoutOverwriting)
+        try SafeFiles.writeNew(Data((lines.joined(separator: "\n") + "\n").utf8), to: reportURL)
         return reportURL
     }
 
     func writeSortGuide(downloadsURL: URL) throws -> URL {
         let sortURL = downloadsURL.appendingPathComponent("Codex Sort", isDirectory: true)
-        try validateSortDirectory(sortURL, from: sortURL)
-        try fileManager.createDirectory(at: sortURL, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(sortURL, under: sortURL)
+        try SafeFiles.createDirectory(sortURL)
         let folderSections = SortCategory.allCases.filter(\.sortsIntoFolder).flatMap { category in
             [category.rawValue, category.description, ""]
         }
@@ -185,37 +193,21 @@ actor CleanupEngine {
         for name in ["Start Here.txt", "Cleanup Crew Guide.txt"] {
             let target = sortURL.appendingPathComponent(name)
             if !sortPathExists(target) {
-                try contents.write(to: target, options: .withoutOverwriting)
+                try SafeFiles.writeNew(contents, to: target)
                 return target
             }
             if let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
                values.isRegularFile == true, values.isSymbolicLink == false, values.fileSize == contents.count,
-               (try? Data(contentsOf: target)) == contents {
+               (try? SafeFiles.read(target, limit: contents.count)) == contents {
                 return target
             }
         }
         let logs = sortURL.appendingPathComponent("_CleanupCrew Logs", isDirectory: true)
-        try validateSortDirectory(logs, from: sortURL)
-        try fileManager.createDirectory(at: logs, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(logs, under: sortURL)
+        try SafeFiles.createDirectory(logs)
         let fallback = logs.appendingPathComponent(sortReportName("guide", extension: "txt"))
-        try contents.write(to: fallback, options: .withoutOverwriting)
+        try SafeFiles.writeNew(contents, to: fallback)
         return fallback
-    }
-
-    private func validateSortDirectory(_ url: URL, from root: URL) throws {
-        let normalizedRoot = root.standardizedFileURL.resolvingSymlinksInPath()
-        let normalizedURL = url.standardizedFileURL.resolvingSymlinksInPath()
-        guard normalizedURL.pathComponents.starts(with: normalizedRoot.pathComponents) else {
-            throw CleanupError.unsafeSortPath(url)
-        }
-        let directory = URL(fileURLWithPath: url.path)
-        let values = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        if values?.isSymbolicLink == true || (sortPathExists(directory) && values?.isDirectory != true) {
-            throw CleanupError.unsafeSortPath(url)
-        }
-        if normalizedURL.pathComponents.count > normalizedRoot.pathComponents.count {
-            try validateSortDirectory(url.deletingLastPathComponent(), from: root)
-        }
     }
 
     private func sortPathExists(_ url: URL) -> Bool {
@@ -252,7 +244,7 @@ actor CleanupEngine {
             throw CleanupError.codexSortMissing(codexSortURL)
         }
 
-        try validateSortDirectory(logsURL, from: codexSortURL)
+        try SafeFiles.validateDirectory(logsURL, under: codexSortURL)
         let (files, folders) = collectFilesForDeletionScan(codexSortURL: codexSortURL)
         var candidatesByPath: [String: DeletionCandidate] = [:]
 
@@ -341,10 +333,10 @@ actor CleanupEngine {
 
     func quarantineCandidates(_ candidates: [DeletionCandidate], codexSortURL: URL, logsURL: URL) throws -> OperationSummary {
         let deleteReviewURL = codexSortURL.appendingPathComponent("_Delete Review", isDirectory: true)
-        try validateSortDirectory(logsURL, from: codexSortURL)
-        try validateSortDirectory(deleteReviewURL, from: codexSortURL)
-        try fileManager.createDirectory(at: deleteReviewURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(logsURL, under: codexSortURL)
+        try SafeFiles.validateDirectory(deleteReviewURL, under: codexSortURL)
+        try SafeFiles.createDirectory(deleteReviewURL)
+        try SafeFiles.createDirectory(logsURL)
 
         let selected = candidates.filter { $0.tier == .veryLikelySafe || $0.tier == .probablySafe }
         var rows = [["status", "tier", "source", "final_destination", "reason", "message"]]
@@ -359,9 +351,9 @@ actor CleanupEngine {
                     continue
                 }
 
-                try validateSortDirectory(candidate.path.deletingLastPathComponent(), from: codexSortURL)
+                try SafeFiles.validateDirectory(candidate.path.deletingLastPathComponent(), under: codexSortURL)
                 if let duplicate = candidate.duplicate {
-                    try validateSortDirectory(duplicate.keeper.deletingLastPathComponent(), from: codexSortURL)
+                    try SafeFiles.validateDirectory(duplicate.keeper.deletingLastPathComponent(), under: codexSortURL)
                     guard let keeper = FileIdentity(duplicate.keeper), keeper.size == identity.size,
                           sha256(duplicate.keeper) == duplicate.hash, sha256(candidate.path) == duplicate.hash else {
                         summary.skipped += 1
@@ -370,7 +362,7 @@ actor CleanupEngine {
                     }
                 }
 
-                if candidate.path.path.hasPrefix(deleteReviewURL.path) {
+                if candidate.path.localComponents.starts(with: deleteReviewURL.localComponents) {
                     summary.skipped += 1
                     rows.append(["skipped", candidate.tier.rawValue, candidate.path.path, "", candidate.reason, "already in _Delete Review"])
                     continue
@@ -387,9 +379,9 @@ actor CleanupEngine {
                 if finalDestination != destination {
                     summary.conflicts += 1
                 }
-                try validateSortDirectory(finalDestination.deletingLastPathComponent(), from: deleteReviewURL)
-                try fileManager.createDirectory(at: finalDestination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try fileManager.moveItem(at: candidate.path, to: finalDestination)
+                try SafeFiles.validateDirectory(finalDestination.deletingLastPathComponent(), under: deleteReviewURL)
+                try SafeFiles.createDirectory(finalDestination.deletingLastPathComponent())
+                try SafeFiles.move(candidate.path, to: finalDestination, expected: identity)
                 summary.moved += 1
                 rows.append(["moved", candidate.tier.rawValue, candidate.path.path, finalDestination.path, candidate.reason, "ok"])
             } catch {
@@ -403,7 +395,7 @@ actor CleanupEngine {
     }
 
     func generateAppLeftoverCandidates(logsURL: URL) throws -> [AppLeftoverCandidate] {
-        try validateSortDirectory(logsURL, from: logsURL.deletingLastPathComponent())
+        try SafeFiles.validateDirectory(logsURL, under: logsURL.deletingLastPathComponent())
         let apps = installedMacApps()
         let installedBundleIDs = Set(apps.map { $0.bundleID.lowercased() }.filter { !$0.isEmpty })
         let quarantineURL = appLeftoverQuarantineURL()
@@ -411,7 +403,8 @@ actor CleanupEngine {
         var seen = Set<String>()
 
         for root in appLeftoverScanRoots() {
-            for url in topLevelItems(root) {
+            guard (try? SafeFiles.validateDirectory(root, under: homeURL)) != nil else { continue }
+            for url in topLevelItems(root) where FileIdentity(url) != nil {
                 if url.path.hasPrefix(quarantineURL.path) { continue }
                 if seen.contains(url.path) { continue }
                 seen.insert(url.path)
@@ -436,11 +429,11 @@ actor CleanupEngine {
     }
 
     func quarantineAppLeftovers(_ candidates: [AppLeftoverCandidate], logsURL: URL) throws -> OperationSummary {
-        try validateSortDirectory(logsURL, from: logsURL.deletingLastPathComponent())
+        try SafeFiles.validateDirectory(logsURL, under: logsURL.deletingLastPathComponent())
         let quarantineURL = appLeftoverQuarantineURL()
-        try validateSortDirectory(quarantineURL, from: homeURL)
-        try fileManager.createDirectory(at: quarantineURL, withIntermediateDirectories: true)
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(quarantineURL, under: homeURL)
+        try SafeFiles.createDirectory(quarantineURL)
+        try SafeFiles.createDirectory(logsURL)
 
         let selected = candidates.filter { $0.tier == .veryLikelySafe || $0.tier == .probablySafe }
         var rows = [["status", "tier", "source", "final_destination", "reason", "message"]]
@@ -454,24 +447,22 @@ actor CleanupEngine {
                     rows.append(["skipped", candidate.tier.rawValue, candidate.path.path, "", candidate.reason, "source missing or changed"])
                     continue
                 }
-                try validateSortDirectory(candidate.path.deletingLastPathComponent(), from: homeURL)
-                if candidate.path.path.hasPrefix(quarantineURL.path) {
+                guard eligibleLibraryPath(candidate.path) else { throw CleanupError.unsafeSortPath(candidate.path) }
+                try SafeFiles.validateDirectory(candidate.path.deletingLastPathComponent(), under: homeURL)
+                if candidate.path.localComponents.starts(with: quarantineURL.localComponents) {
                     summary.skipped += 1
                     rows.append(["skipped", candidate.tier.rawValue, candidate.path.path, "", candidate.reason, "already quarantined"])
                     continue
                 }
 
-                var destination = quarantineURL.appendingPathComponent(candidate.tier.displayName, isDirectory: true)
-                for component in candidate.path.pathComponents where component != "/" {
-                    destination = destination.appendingPathComponent(component, isDirectory: false)
-                }
+                let destination = stagedPath(for: candidate.path, tier: candidate.tier)
                 let finalDestination = conflictFreeDestination(destination)
                 if finalDestination != destination {
                     summary.conflicts += 1
                 }
-                try validateSortDirectory(finalDestination.deletingLastPathComponent(), from: homeURL)
-                try fileManager.createDirectory(at: finalDestination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try fileManager.moveItem(at: candidate.path, to: finalDestination)
+                try SafeFiles.validateDirectory(finalDestination.deletingLastPathComponent(), under: homeURL)
+                try SafeFiles.createDirectory(finalDestination.deletingLastPathComponent())
+                try SafeFiles.move(candidate.path, to: finalDestination, expected: identity)
                 summary.moved += 1
                 rows.append(["moved", candidate.tier.rawValue, candidate.path.path, finalDestination.path, candidate.reason, "ok"])
             } catch {
@@ -484,27 +475,39 @@ actor CleanupEngine {
         return summary
     }
 
+    private let eligibleLibraryFolders: Set<String> = ["Caches", "Logs", "Saved Application State", "HTTPStorages", "WebKit"]
+
+    private func eligibleLibraryPath(_ url: URL) -> Bool {
+        let parent = url.deletingLastPathComponent()
+        return eligibleLibraryFolders.contains(parent.lastPathComponent)
+            && appLeftoverScanRoots().contains { $0.localPath == parent.localPath }
+            && !url.lastPathComponent.hasPrefix(".") && !isProtectedLibraryItem(url)
+    }
+
+    private func stagedPath(for original: URL, tier: DeletionTier) -> URL {
+        let folder = appLeftoverQuarantineURL().appendingPathComponent(tier.displayName, isDirectory: true)
+        return original.localComponents.filter { $0 != "/" }.reduce(folder) {
+            $0.appendingPathComponent($1, isDirectory: false)
+        }
+    }
+
     func listQuarantinedAppLeftovers() -> [QuarantinedAppLeftover] {
-        let quarantineURL = appLeftoverQuarantineURL()
         var items: [QuarantinedAppLeftover] = []
 
         for tier in [DeletionTier.veryLikelySafe, .probablySafe] {
-            let tierURL = quarantineURL.appendingPathComponent(tier.displayName, isDirectory: true)
-            for root in appLeftoverScanRoots() {
-                var stagedRoot = tierURL
-                for component in root.pathComponents where component != "/" {
-                    stagedRoot = stagedRoot.appendingPathComponent(component, isDirectory: true)
-                }
-
+            for root in appLeftoverScanRoots() where eligibleLibraryFolders.contains(root.lastPathComponent) {
+                let stagedRoot = stagedPath(for: root, tier: tier)
+                guard (try? SafeFiles.validateDirectory(stagedRoot, under: homeURL)) != nil else { continue }
                 for quarantinedURL in topLevelItems(stagedRoot) {
                     let originalURL = root.appendingPathComponent(quarantinedURL.lastPathComponent, isDirectory: false)
+                    guard eligibleLibraryPath(originalURL), let identity = FileIdentity(quarantinedURL) else { continue }
                     items.append(
                         QuarantinedAppLeftover(
                             quarantinePath: quarantinedURL,
                             originalPath: originalURL,
                             size: safeRecursiveSize(quarantinedURL),
                             tier: tier,
-                            identity: FileIdentity(quarantinedURL)
+                            identity: identity
                         )
                     )
                 }
@@ -523,8 +526,8 @@ actor CleanupEngine {
     }
 
     func restoreAppLeftovers(_ quarantined: [QuarantinedAppLeftover], logsURL: URL) throws -> OperationSummary {
-        try validateSortDirectory(logsURL, from: logsURL.deletingLastPathComponent())
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.validateDirectory(logsURL, under: logsURL.deletingLastPathComponent())
+        try SafeFiles.createDirectory(logsURL)
         var rows = [["status", "tier", "quarantine_path", "restore_path", "final_restore_path", "message"]]
         var summary = OperationSummary(title: "App Leftover Restore")
         summary.scanned = quarantined.count
@@ -537,14 +540,18 @@ actor CleanupEngine {
                     continue
                 }
 
-                try validateSortDirectory(item.quarantinePath.deletingLastPathComponent(), from: homeURL)
-                try validateSortDirectory(item.originalPath.deletingLastPathComponent(), from: homeURL)
+                guard item.tier != .manualReview, eligibleLibraryPath(item.originalPath),
+                      stagedPath(for: item.originalPath, tier: item.tier).localPath == item.quarantinePath.localPath else {
+                    throw CleanupError.unsafeSortPath(item.originalPath)
+                }
+                try SafeFiles.validateDirectory(item.quarantinePath.deletingLastPathComponent(), under: homeURL)
+                try SafeFiles.validateDirectory(item.originalPath.deletingLastPathComponent(), under: homeURL)
                 let finalDestination = conflictFreeDestination(item.originalPath)
                 if finalDestination != item.originalPath {
                     summary.conflicts += 1
                 }
-                try fileManager.createDirectory(at: finalDestination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try fileManager.moveItem(at: item.quarantinePath, to: finalDestination)
+                try SafeFiles.createDirectory(finalDestination.deletingLastPathComponent())
+                try SafeFiles.move(item.quarantinePath, to: finalDestination, expected: identity)
                 summary.moved += 1
                 rows.append(["restored", item.tier.rawValue, item.quarantinePath.path, item.originalPath.path, finalDestination.path, "ok"])
             } catch {
@@ -797,6 +804,7 @@ actor CleanupEngine {
         }
 
         for item in items {
+            guard FileIdentity(item) != nil else { continue }
             if item.pathExtension.lowercased() == "app" {
                 if let app = installedAppInfo(item) {
                     apps.append(app)
@@ -817,7 +825,7 @@ actor CleanupEngine {
         let plistURL = appURL
             .appendingPathComponent("Contents", isDirectory: true)
             .appendingPathComponent("Info.plist", isDirectory: false)
-        guard let data = try? Data(contentsOf: plistURL),
+        guard let data = try? SafeFiles.read(plistURL, limit: 4 * 1024 * 1024),
               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any]
         else {
             return nil
@@ -857,7 +865,7 @@ actor CleanupEngine {
         let tier: DeletionTier
         let reason: String
         switch rootName {
-        case "Caches", "Logs", "Saved Application State", "HTTPStorages", "WebKit":
+        case _ where eligibleLibraryFolders.contains(rootName):
             guard hasThirdPartyHint(name) || looksBundleLike(name) else { return nil }
             tier = .veryLikelySafe
             reason = "cache/log/saved-state data for an app that does not appear installed"
@@ -894,7 +902,7 @@ actor CleanupEngine {
     }
 
     private func writeAppLeftoverReport(candidates: [AppLeftoverCandidate], installedCount: Int, logsURL: URL) throws {
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.createDirectory(logsURL)
         var rows = [["tier", "size_bytes", "size", "path", "reason", "evidence"]]
         for candidate in candidates {
             rows.append([
@@ -931,11 +939,11 @@ actor CleanupEngine {
                 lines.append("_No candidates._")
             }
             for candidate in tierCandidates.prefix(250) {
-                lines.append("- \(candidate.size.cleanupCrewSizeString) `\(candidate.path.path)`: \(candidate.reason); \(candidate.evidence)")
+                lines.append("- \(candidate.size.cleanupCrewSizeString) \(ReportText.markdownCode(candidate.path.path)) — \(candidate.reason) (\(ReportText.markdownCode(candidate.evidence)))")
             }
         }
         let markdown = report.deletingPathExtension().appendingPathExtension("md")
-        try Data(lines.joined(separator: "\n").utf8).write(to: markdown, options: .withoutOverwriting)
+        try SafeFiles.writeNew(Data(lines.joined(separator: "\n").utf8), to: markdown)
     }
 
     private func topLevelItems(_ root: URL) -> [URL] {
@@ -980,7 +988,8 @@ actor CleanupEngine {
     }
 
     private func isProtectedLibraryItem(_ url: URL) -> Bool {
-        let lower = url.path.lowercased()
+        // A matching word in the user's home directory is unrelated to the Library item.
+        let lower = url.relativePath(from: homeURL).lowercased()
         let protectedFragments = [
             "apple", "icloud", "cloudkit", "safari", "mail", "messages", "facetime",
             "photos", "photoanalysis", "calendar", "contacts", "addressbook", "findmy",
@@ -1221,7 +1230,7 @@ actor CleanupEngine {
     }
 
     private func writeDeletionReport(candidates: [DeletionCandidate], scannedCount: Int, codexSortURL: URL, logsURL: URL) throws {
-        try fileManager.createDirectory(at: logsURL, withIntermediateDirectories: true)
+        try SafeFiles.createDirectory(logsURL)
         var rows = [["tier", "size_bytes", "size", "path", "reason", "recommended_action", "keep_hint"]]
         for candidate in candidates {
             rows.append([
@@ -1242,7 +1251,7 @@ actor CleanupEngine {
         lines.append("")
         lines.append("No files were moved or deleted by this report.")
         lines.append("")
-        lines.append("- Codex Sort: `\(codexSortURL.path)`")
+        lines.append("- Codex Sort: \(ReportText.markdownCode(codexSortURL.path))")
         lines.append("- Files scanned: \(scannedCount)")
         lines.append("- Candidates: \(candidates.count)")
         lines.append("")
@@ -1257,26 +1266,19 @@ actor CleanupEngine {
             lines.append("")
             for candidate in candidates.filter({ $0.tier == tier }).prefix(250) {
                 let rel = candidate.path.relativePath(from: codexSortURL)
-                let hint = candidate.keepHint.isEmpty ? "" : " (\(candidate.keepHint))"
-                lines.append("- \(candidate.size.cleanupCrewSizeString) `\(rel)`: \(candidate.reason)\(hint)")
+                let hint = candidate.keepHint.isEmpty ? "" : " (\(ReportText.markdownCode(candidate.keepHint)))"
+                lines.append("- \(candidate.size.cleanupCrewSizeString) \(ReportText.markdownCode(rel)) — \(candidate.reason)\(hint)")
             }
         }
         let markdown = report.deletingPathExtension().appendingPathExtension("md")
-        try Data(lines.joined(separator: "\n").utf8).write(to: markdown, options: .withoutOverwriting)
+        try SafeFiles.writeNew(Data(lines.joined(separator: "\n").utf8), to: markdown)
     }
 
     private func writeCSV(_ rows: [[String]], to url: URL) throws {
         let body = rows.map { row in
-            row.map(csvEscape).joined(separator: ",")
+            row.map(ReportText.csvCell).joined(separator: ",")
         }.joined(separator: "\n")
-        try Data(body.utf8).write(to: url, options: .withoutOverwriting)
-    }
-
-    private func csvEscape(_ value: String) -> String {
-        if value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r") {
-            return "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
-        }
-        return value
+        try SafeFiles.writeNew(Data(body.utf8), to: url)
     }
 
     private func addCandidate(_ candidate: DeletionCandidate, to candidatesByPath: inout [String: DeletionCandidate]) {
@@ -1290,7 +1292,7 @@ actor CleanupEngine {
     }
 
     private func conflictFreeDestination(_ destination: URL) -> URL {
-        if !fileManager.fileExists(atPath: destination.path) {
+        if !sortPathExists(destination) {
             return destination
         }
         let directory = destination.deletingLastPathComponent()
@@ -1299,7 +1301,7 @@ actor CleanupEngine {
         for index in 1..<1000 {
             let filename = ext.isEmpty ? "\(stem) (conflict \(index))" : "\(stem) (conflict \(index)).\(ext)"
             let candidate = directory.appendingPathComponent(filename)
-            if !fileManager.fileExists(atPath: candidate.path) {
+            if !sortPathExists(candidate) {
                 return candidate
             }
         }
@@ -1307,15 +1309,17 @@ actor CleanupEngine {
     }
 
     private func sha256(_ url: URL) -> String? {
-        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        guard let handle = try? SafeFiles.regularFile(url, limit: maxHashSize) else { return nil }
         defer { try? handle.close() }
         var hasher = SHA256()
-        while autoreleasepool(invoking: {
-            let data = handle.readData(ofLength: 1024 * 1024)
-            guard !data.isEmpty else { return false }
-            hasher.update(data: data)
-            return true
-        }) {}
+        var bytes: Int64 = 0
+        do {
+            while let chunk = try handle.read(upToCount: 1024 * 1024), !chunk.isEmpty {
+                bytes += Int64(chunk.count)
+                guard bytes <= maxHashSize else { return nil }
+                hasher.update(data: chunk)
+            }
+        } catch { return nil }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 

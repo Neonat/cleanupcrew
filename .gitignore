@@ -4,3 +4,19 @@ dist/
 .DS_Store
 Sorting Rules.json
 Codex Sort/
+
+# Signing material and private distribution artifacts
+*.p12
+*.pfx
+*.p8
+*.key
+*.pem
+*.provisionprofile
+*.mobileprovision
+*.keychain-db
+.env
+.env.*
+*.app/
+*.dSYM/
+*.zip
+notary-result.plist

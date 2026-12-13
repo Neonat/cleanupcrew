@@ -4,7 +4,7 @@ A native macOS app for reviewing and organising a Downloads folder. It builds a 
 
 Cleanup Crew starts with general file categories. Add your own projects, subjects and folders in **Rules**. Every macOS user has a separate local profile.
 
-[Video](#video) · [Privacy and network](#privacy-and-network) · [Workflow](#workflow) · [Personal rules](#personal-rules) · [Build and run](#build-and-run) · [Stack and architecture](#stack-and-architecture) · [Protection rules](#protection-rules)
+[Video](#video) · [Privacy and network](#privacy-and-network) · [Workflow](#workflow) · [Personal rules](#personal-rules) · [Build and run](#build-and-run) · [Stack and architecture](#stack-and-architecture) · [Protection rules](#protection-rules) · [Security and releases](SECURITY.md)
 
 ## Video
 
@@ -22,12 +22,12 @@ The MIT license covers the software; the cover and videos are separate demo medi
 
 Cleanup Crew runs its sorting and cleanup checks locally. Opening the app, previewing a sort, moving files, and reviewing leftovers do not call ChatGPT or another online model. The app has no API key, account, telemetry, or network client. It reads download-origin metadata already stored by macOS; it does not visit the source websites. The demo's soundtrack is embedded in the video; playing it does not call a music service.
 
-Rules stay in a per-user file under `~/Library/Application Support/CleanupCrew/Profiles`. Reports remain under `Codex Sort/_CleanupCrew Logs` in the folder you select and contain full file paths and match reasons. If that folder is cloud-synced or shared, your own sync or sharing settings may expose those reports. The locally built app is ad-hoc signed, not notarized or sandboxed, and runs with your macOS user permissions.
+Rules stay in a per-user file under `~/Library/Application Support/CleanupCrew/Profiles`. Reports remain under `Codex Sort/_CleanupCrew Logs` in the folder you select and contain full file paths and match reasons. If that folder is cloud-synced or shared, your own sync or sharing settings may expose those reports. New reports use owner-only file permissions where the filesystem supports them. Cleanup Crew runs with your macOS user permissions. Packaged builds use Hardened Runtime. App Sandbox is off. See [Security and releases](SECURITY.md) for the limits of these protections.
 
 ## Workflow
 
 1. Choose a Downloads-like folder and select **Preview Sort**. Use the category filter to see its definition and select a file to see its full source, destination, and reason.
-2. **Move All** applies every proposed move, including items hidden by the category filter. **Open Category Guide** explains current and older folders. **Reports** opens the full preview and the move log.
+2. **Move All** applies every proposed move, including items hidden by the category filter. **Open Category Guide** explains current and older folders. **Reports** displays the preview and move log as plain text in Cleanup Crew. Use **Show in Finder** for larger reports.
 3. Scan `Codex Sort` for deletion candidates. Move selected `Very Likely Safe` and `Probably Safe` tiers into `_Delete Review`.
 4. In **App Leftovers**, scan common user Library locations for data whose app does not appear installed.
 5. Review the results and move eligible tiers into `~/Library/Application Support/CleanupCrew/Quarantine`.
@@ -61,13 +61,15 @@ cd cleanupcrew
 Scripts/build-app.sh
 ```
 
-The script packages a release executable at `dist/cleanupcrew.app` and signs it for local use. It keeps the previous bundle in a build subfolder under `dist`. Open the new bundle in Finder.
+The script produces an ad hoc signed app at `dist/cleanupcrew.app` for this Mac. It keeps the previous bundle in a build subfolder under `dist`. Open the new bundle in Finder.
 
-To run a debug build from the repository root:
+**Do not distribute this local build.** Public builds require Developer ID signing, Apple notarization, a stapled ticket and macOS distribution checks. [Read the release checklist](SECURITY.md#release-checklist) before sharing a binary.
+
+Run a debug build from the repository root.
 
 ```sh
 env CLANG_MODULE_CACHE_PATH=.build/module-cache SWIFTPM_CACHE_PATH=.build/cache \
-	swift run --disable-sandbox --cache-path .build/cache cleanupcrew
+	swift run --cache-path .build/cache cleanupcrew
 ```
 
 No account, API key, or server configuration is required. macOS file permissions still control which folders the app can access.
@@ -77,10 +79,10 @@ No account, API key, or server configuration is required. macOS file permissions
 | Choice | Role in cleanupcrew |
 | --- | --- |
 | SwiftUI and AppKit | Provide the native folder picker, report tables, tabs, and file-location controls. |
-| Swift actor and Foundation file APIs | Keep planning and file operations in the cleanup engine, separate from interface state. |
+| Swift actor, Foundation and Darwin file APIs | Keep planning and file operations in the cleanup engine, separate from interface state. |
 | CryptoKit SHA-256 | Identify exact duplicate file contents during deletion-candidate scans. |
 | Plain-text, Markdown, and CSV reports | Record plans, moves, and restore outcomes under `Codex Sort/_CleanupCrew Logs`. |
-| Swift Package Manager and a shell packaging script | Build the executable and wrap it in a local `.app` bundle. |
+| Swift Package Manager and shell scripts | Build the app and check the extracted bundle before distribution. |
 
 The engine classifies files using names, paths, extensions, content hashes, and installed-app information. Each preview explains why the engine chose a destination.
 
@@ -92,15 +94,18 @@ The engine classifies files using names, paths, extensions, content hashes, and 
 | [ContentView.swift](Sources/CleanupCrew/ContentView.swift) | Folder selection, reports, quarantine, and restore controls |
 | [CleanupEngine.swift](Sources/CleanupCrew/CleanupEngine.swift) | Plans, classifications, duplicate checks, file moves, and logs |
 | [Models.swift](Sources/CleanupCrew/Models.swift) | Categories, risk tiers, candidates, and summaries |
-| [build-app.sh](Scripts/build-app.sh) | Release build and app packaging |
+| [SafeFiles.swift](Sources/CleanupCrew/SafeFiles.swift) | Private file creation, bounded reads and exclusive moves |
+| [ReportText.swift](Sources/CleanupCrew/ReportText.swift) | Filename display, CSV quoting and Markdown formatting |
+| [build-app.sh](Scripts/build-app.sh) | Local build and signing |
+| [package-release.sh](Scripts/package-release.sh) and [verify-app.sh](Scripts/verify-app.sh) | Public signing, notarization and checks on the extracted app |
 
 ## Protection rules
 
-Top-level sorting preserves files that are already inside `Codex Sort` and leaves named archive folders in place. Ordinary folders, unmatched types, and items with competing rules appear under **Needs Review** and stay in the selected folder. Hidden items, incomplete downloads, and links stay in place. If a source changes or a destination becomes occupied after preview, run a new preview for that item.
+Top-level sorting preserves files that are already inside `Codex Sort` and leaves named archive folders in place. Ordinary folders, unmatched types, and items with competing rules appear under **Needs Review** and stay in the selected folder. Hidden items, incomplete downloads, and links stay in place. If a source changes or a destination becomes occupied after preview, run a new preview for that item. Moves require same-volume exclusive renames. Linked paths and unsupported moves fail without a copy-and-delete fallback.
 
 Candidate scans protect `Projects`, `My Folders`, `Personal and Admin`, its legacy folder `Personal_Admin_Sensitive`, `School`, the guide and logs, and `_Delete Review`. They skip app-bundle interiors, project folders, and unsorted folder-review areas. A folder name alone cannot establish that an archive was extracted. Before staging a duplicate, the engine checks both copies again.
 
-Library scans protect Apple and system data, browsers, password managers, chat apps, cloud, photo and mail data, Microsoft and OpenAI state, and matches to installed apps. App containers, preferences, Application Support, group containers and launch agents require manual review. App-leftover quarantine preserves the original Library paths so items can be restored.
+Library scans protect Apple and system data, browsers, password managers, chat apps, cloud, photo and mail data, Microsoft and OpenAI state, and matches to installed apps. App containers, preferences, Application Support, group containers and launch agents require manual review. Automatic quarantine and restore are limited to eligible items under Caches, Logs, Saved Application State, HTTPStorages and WebKit. Inspect other items directly in Finder.
 
 ## Development and use
 
