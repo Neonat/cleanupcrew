@@ -19,7 +19,8 @@ cd "$APP"
 APP="$PWD"
 BIN=Contents/MacOS/cleanupcrew
 INFO=Contents/Info.plist
-for item in "$BIN" "$INFO" Contents/Resources/LICENSE Contents/_CodeSignature/CodeResources; do
+ICON=Contents/Resources/AppIcon.icns
+for item in "$BIN" "$INFO" "$ICON" Contents/Resources/LICENSE Contents/_CodeSignature/CodeResources; do
     [[ -f "$item" && ! -L "$item" ]] || fail "Missing regular file $item."
 done
 [[ -x "$BIN" ]] || fail "The app is missing an executable."
@@ -27,13 +28,14 @@ done
 unexpected="$(find . \( -type l -o \( ! -type d ! -type f \) \) -print)"
 [[ -z "$unexpected" ]] || fail "Found links or special files."
 unexpected="$(find . ! -path . ! -path ./Contents ! -path ./Contents/MacOS ! -path "./$BIN" \
-    ! -path "./$INFO" ! -path ./Contents/Resources ! -path ./Contents/Resources/LICENSE \
+    ! -path "./$INFO" ! -path ./Contents/Resources ! -path "./$ICON" ! -path ./Contents/Resources/LICENSE \
     ! -path ./Contents/_CodeSignature ! -path ./Contents/_CodeSignature/CodeResources \
     ! -path ./Contents/CodeResources -print)"
 [[ -z "$unexpected" ]] || fail "Bundle has unexpected contents."
 if [[ "$MODE" != --release && -e Contents/CodeResources ]]; then fail "Unexpected ticket in the staging bundle."; fi
 
 plutil -lint "$INFO"
+[[ "$(plutil -extract CFBundleIconFile raw "$INFO")" == "${ICON##*/}" ]] || fail "Unexpected bundle icon."
 [[ "$(plutil -extract CFBundleIdentifier raw "$INFO")" == local.cleanupcrew ]] || fail "Unexpected bundle ID."
 [[ "$(plutil -extract CFBundleExecutable raw "$INFO")" == cleanupcrew ]] || fail "Unexpected executable."
 [[ "$(plutil -extract LSMinimumSystemVersion raw "$INFO")" == 14.0 ]] || fail "Unexpected minimum macOS version."

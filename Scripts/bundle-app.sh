@@ -26,6 +26,7 @@ while IFS= read -r entry; do
     esac
 done <<< "$paths"
 install -m 644 "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
+install -m 644 "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cat > "$APP/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
@@ -36,6 +37,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <string>en</string>
   <key>CFBundleExecutable</key>
   <string>cleanupcrew</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon.icns</string>
   <key>CFBundleIdentifier</key>
   <string>local.cleanupcrew</string>
   <key>CFBundleInfoDictionaryVersion</key>
