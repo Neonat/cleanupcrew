@@ -34,6 +34,8 @@ function selectVideo() {
 
   video.pause();
   video.controls = false;
+  // An empty video can be announced as a playback error before Play.
+  video.inert = true;
   // Request only the poster until a visitor chooses Play or a chapter.
   if (video.hasAttribute('src')) {
     video.removeAttribute('src');
@@ -52,6 +54,7 @@ async function playFrom(start) {
   const focusPlayer = document.activeElement === play;
   error.hidden = true;
   play.hidden = true;
+  video.inert = false;
   video.controls = true;
   if (focusPlayer) video.focus({ preventScroll: true });
   video.scrollIntoView({ block: 'nearest' });
