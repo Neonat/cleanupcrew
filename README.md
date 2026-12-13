@@ -1,0 +1,113 @@
+# cleanupcrew
+
+A native macOS app for reviewing and organising a Downloads folder. It builds a sort plan, moves files into named folders, identifies deletion candidates, and quarantines selected app leftovers with a restore path.
+
+Cleanup Crew starts with general file categories. Add your own projects, subjects and folders in **Rules**. Every macOS user has a separate local profile.
+
+[Video](#video) · [Privacy and network](#privacy-and-network) · [Workflow](#workflow) · [Personal rules](#personal-rules) · [Build and run](#build-and-run) · [Stack and architecture](#stack-and-architecture) · [Protection rules](#protection-rules)
+
+## Video
+
+[![Cleanup Crew demo cover showing files moving into a Lantern Festival folder](docs/media/lantern-festival-cover.png)](docs/media/lantern-festival-demo.mp4)
+
+[Watch the 24-second demo](docs/media/lantern-festival-demo.mp4) · [Watch the 12-second reel](docs/media/lantern-festival-reel.mp4)
+
+**You know they belong together. Now Cleanup Crew does too.** The video follows an example rule that groups `LanternMix.wav`, `LanternPoster.jpg`, `LanternStage.png`, and `灯り_ライブ.jpg` under **Projects → Lantern Festival**. It shows how someone can teach Cleanup Crew which files belong together. This rule and its sample files are only in the video; they are not shipped with the app.
+
+Cleanup Crew is a personal, not-for-profit project. The demo uses original illustrations and synthetic files. Its soundtrack uses ["Happy Dance" by HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/), published under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), mixed with original interface sounds. See the [media notes](docs/media/README.md) for provenance.
+
+The MIT license covers the software; the cover and videos are separate demo media. The music retains its own CC0 dedication.
+
+## Privacy and network
+
+Cleanup Crew runs its sorting and cleanup checks locally. Opening the app, previewing a sort, moving files, and reviewing leftovers do not call ChatGPT or another online model. The app has no API key, account, telemetry, or network client. It reads download-origin metadata already stored by macOS; it does not visit the source websites. The demo's soundtrack is embedded in the video; playing it does not call a music service.
+
+Rules stay in a per-user file under `~/Library/Application Support/CleanupCrew/Profiles`. Reports remain under `Codex Sort/_CleanupCrew Logs` in the folder you select and contain full file paths and match reasons. If that folder is cloud-synced or shared, your own sync or sharing settings may expose those reports. The locally built app is ad-hoc signed, not notarized or sandboxed, and runs with your macOS user permissions.
+
+## Workflow
+
+1. Choose a Downloads-like folder and select **Preview Sort**. Use the category filter to see its definition and select a file to see its full source, destination, and reason.
+2. **Move All** applies every proposed move, including items hidden by the category filter. **Open Category Guide** explains current and older folders. **Reports** opens the full preview and the move log.
+3. Scan `Codex Sort` for deletion candidates. Move selected `Very Likely Safe` and `Probably Safe` tiers into `_Delete Review`.
+4. In **App Leftovers**, scan common user Library locations for data whose app does not appear installed.
+5. Review the results and move eligible tiers into `~/Library/Application Support/CleanupCrew/Quarantine`.
+6. Refresh the quarantine list and restore app leftovers if needed. A conflicting destination receives a suffix instead of being overwritten.
+
+File moves and quarantine preserve the files for your review. You decide what to delete in Finder. A risk tier is a heuristic classification and still requires review. Downloads candidates and Library leftovers use different quarantine locations.
+
+## Personal rules
+
+Choose **Rules** in the sidebar, then **Add Rule**. Choose Projects, School or My Folders and give the destination a single folder name. You can match a filename phrase, a file extension, a source website, a time window or a combination.
+
+**Choose Example** shows the details macOS recorded for a file. In **Use Details**, pick the fields you want to keep. For a series of downloads, set **From** using the first file and **Through** using the last. Add a website or file type to narrow the match. The example stays in place. The profile saves the chosen conditions without the example path or full web address.
+
+For example, a workshop organiser could create a project called Annual Workshop. Enter `example.org` under Source websites, `pdf, pptx` under File extensions and the event dates under Download time. This groups PDFs and slide decks from that site during the event even when their names differ.
+
+- A file must meet every filled condition. Commas give alternatives within a condition.
+- Filename phrases use whole words and ignore case, accents, spaces between words and punctuation. Website filters include subdomains and use the origin or referring site saved by macOS.
+- Time windows include both boundary minutes. The matcher uses the most recent recorded download date, falling back to the time the item entered the folder. A required field with missing metadata cannot match.
+- A personal rule takes precedence over general file types. Conflicting destinations or a personal rule that overlaps an admin document go to **Needs Review**. Installers, packages, hidden items, incomplete downloads, links and folders keep their built-in handling.
+- Editing a rule clears the current preview. Run **Preview Sort** again. Existing sorted items stay in place.
+
+The local profile lives at `~/Library/Application Support/CleanupCrew/Profiles/Sorting Rules.json`. It is separate from the app and source tree. Reports contain file paths and match reasons. They stay in the selected folder under `Codex Sort/_CleanupCrew Logs`.
+
+## Build and run
+
+Use macOS 14 or later and a Swift 6 toolchain from Xcode or its command-line tools. The Swift package has no external dependencies.
+
+```sh
+git clone https://github.com/Neonat/cleanupcrew-public.git
+cd cleanupcrew-public
+Scripts/build-app.sh
+```
+
+The script packages a release executable at `dist/cleanupcrew.app` and signs it for local use. It keeps the previous bundle in a build subfolder under `dist`. Open the new bundle in Finder.
+
+To run a debug build from the repository root:
+
+```sh
+env CLANG_MODULE_CACHE_PATH=.build/module-cache SWIFTPM_CACHE_PATH=.build/cache \
+	swift run --disable-sandbox --cache-path .build/cache cleanupcrew
+```
+
+No account, API key, or server configuration is required. macOS file permissions still control which folders the app can access.
+
+## Stack and architecture
+
+| Choice | Role in cleanupcrew |
+| --- | --- |
+| SwiftUI and AppKit | Provide the native folder picker, report tables, tabs, and file-location controls. |
+| Swift actor and Foundation file APIs | Keep planning and file operations in the cleanup engine, separate from interface state. |
+| CryptoKit SHA-256 | Identify exact duplicate file contents during deletion-candidate scans. |
+| Plain-text, Markdown, and CSV reports | Record plans, moves, and restore outcomes under `Codex Sort/_CleanupCrew Logs`. |
+| Swift Package Manager and a shell packaging script | Build the executable and wrap it in a local `.app` bundle. |
+
+The engine classifies files using names, paths, extensions, content hashes, and installed-app information. Each preview explains why the engine chose a destination.
+
+| Source | Responsibility |
+| --- | --- |
+| [RulesView.swift](Sources/CleanupCrew/RulesView.swift) | Local rule list and editor |
+| [SortRule.swift](Sources/CleanupCrew/SortRule.swift) | Rule validation, metadata matching and conflicts |
+| [RuleStore.swift](Sources/CleanupCrew/RuleStore.swift) | Versioned, per-user JSON profile |
+| [ContentView.swift](Sources/CleanupCrew/ContentView.swift) | Folder selection, reports, quarantine, and restore controls |
+| [CleanupEngine.swift](Sources/CleanupCrew/CleanupEngine.swift) | Plans, classifications, duplicate checks, file moves, and logs |
+| [Models.swift](Sources/CleanupCrew/Models.swift) | Categories, risk tiers, candidates, and summaries |
+| [build-app.sh](Scripts/build-app.sh) | Release build and app packaging |
+
+## Protection rules
+
+Top-level sorting preserves files that are already inside `Codex Sort` and leaves named archive folders in place. Ordinary folders, unmatched types, and items with competing rules appear under **Needs Review** and stay in the selected folder. Hidden items, incomplete downloads, and links stay in place. If a source changes or a destination becomes occupied after preview, run a new preview for that item.
+
+Candidate scans protect `Projects`, `My Folders`, `Personal and Admin`, its legacy folder `Personal_Admin_Sensitive`, `School`, the guide and logs, and `_Delete Review`. They skip app-bundle interiors, project folders, and unsorted folder-review areas. A folder name alone cannot establish that an archive was extracted. Before staging a duplicate, the engine checks both copies again.
+
+Library scans protect Apple and system data, browsers, password managers, chat apps, cloud, photo and mail data, Microsoft and OpenAI state, and matches to installed apps. App containers, preferences, Application Support, group containers and launch agents require manual review. App-leftover quarantine preserves the original Library paths so items can be restored.
+
+## Development and use
+
+Run `swift test` from the repository root. The suite uses synthetic files and isolated profiles to check matching, saved rules, protected folders, and changes between preview and apply.
+
+After quarantining Downloads candidates, inspect `_Delete Review` before any manual deletion. For app leftovers, remove the app first, review the scan, then keep the quarantine while checking your usual apps. **Restore All** restores the listed Library leftovers. Permanent deletion remains a separate manual decision.
+
+## License
+
+[MIT](LICENSE), copyright 2026 Nat.
