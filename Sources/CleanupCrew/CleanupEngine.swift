@@ -131,31 +131,36 @@ actor CleanupEngine {
         return summary
     }
 
-    func writeSortReport(plan: [SortPlanItem], downloadsURL: URL, logsURL: URL) throws -> URL {
+    func preparePreview(downloadsURL: URL, rules: [SortRule]) throws -> SortPreview {
+        SortPreview(try buildSortPlan(downloadsURL: downloadsURL, rules: rules))
+    }
+
+    func writeSortReport(preview: SortPreview, downloadsURL: URL, logsURL: URL) throws -> URL {
         try SafeFiles.validateDirectory(logsURL, under: logsURL.deletingLastPathComponent())
         try SafeFiles.createDirectory(logsURL)
         let reportURL = logsURL.appendingPathComponent(sortReportName("sort-preview", extension: "txt"))
-        let byCategory = Dictionary(grouping: plan, by: \.category)
-        let proposed = plan.filter(\.isMovable).count
-
-        var lines = [
+        var writer = try ReportWriter(reportURL)
+        let proposed = preview.proposed
+        let total = preview.items.count
+        let header = [
             "Cleanup Crew Sort Preview", "",
             ReportText.visible(downloadsURL.path),
-            "\(plan.count) scanned  |  \(proposed) proposed moves  |  \(plan.count - proposed) stay in place",
+            "\(total) scanned  |  \(proposed) proposed moves  |  \(total - proposed) stay in place",
             "",
             "Paths below are relative to the selected folder. No files moved during this preview."
         ]
+        try writer.append(header.joined(separator: "\n") + "\n")
         for category in SortCategory.allCases {
-            guard let items = byCategory[category] else { continue }
-            lines += ["", "\(category.rawValue) (\(items.count))", category.description, ""]
+            guard let items = preview.byCategory[category] else { continue }
+            try writer.append("\n\(category.rawValue) (\(items.count))\n\(category.description)\n\n")
             for item in items {
                 let source = item.source.relativePath(from: downloadsURL)
                 let destination = item.destination.map { String(reflecting: ReportText.visible($0.relativePath(from: downloadsURL))) } ?? "Stays in place"
-                lines.append("\(String(reflecting: ReportText.visible(source))) → \(destination)")
-                lines.append("  \(ReportText.visible(item.note))")
+                try writer.append("\(String(reflecting: ReportText.visible(source))) → \(destination)" + "\n")
+                try writer.append("  \(ReportText.visible(item.note))" + "\n")
             }
         }
-        try SafeFiles.writeNew(Data((lines.joined(separator: "\n") + "\n").utf8), to: reportURL)
+        try writer.finish()
         return reportURL
     }
 
@@ -901,21 +906,30 @@ actor CleanupEngine {
         )
     }
 
+    private static let markdownLimit = 250
+
+    private func listing<T>(_ group: [T], lines: inout [String]) -> ArraySlice<T> {
+        if group.count > Self.markdownLimit {
+            lines.append("Showing \(Self.markdownLimit) of \(group.count) items in this tier. Open the matching CSV for the full list.")
+            lines.append("")
+        }
+        return group.prefix(Self.markdownLimit)
+    }
+
     private func writeAppLeftoverReport(candidates: [AppLeftoverCandidate], installedCount: Int, logsURL: URL) throws {
         try SafeFiles.createDirectory(logsURL)
-        var rows = [["tier", "size_bytes", "size", "path", "reason", "evidence"]]
-        for candidate in candidates {
-            rows.append([
+        let report = logsURL.appendingPathComponent(sortReportName("app-leftover-candidates", extension: "csv"))
+        let rows = candidates.lazy.map { candidate in
+            [
                 candidate.tier.rawValue,
                 String(candidate.size),
                 candidate.size.cleanupCrewSizeString,
                 candidate.path.path,
                 candidate.reason,
                 candidate.evidence
-            ])
+            ]
         }
-        let report = logsURL.appendingPathComponent(sortReportName("app-leftover-candidates", extension: "csv"))
-        try writeCSV(rows, to: report)
+        try writeCSV(rows, header: ["tier", "size_bytes", "size", "path", "reason", "evidence"], to: report)
 
         var lines: [String] = []
         lines.append("# cleanupcrew App Leftover Report")
@@ -938,7 +952,7 @@ actor CleanupEngine {
             if tierCandidates.isEmpty {
                 lines.append("_No candidates._")
             }
-            for candidate in tierCandidates.prefix(250) {
+            for candidate in listing(tierCandidates, lines: &lines) {
                 lines.append("- \(candidate.size.cleanupCrewSizeString) \(ReportText.markdownCode(candidate.path.path)) — \(candidate.reason) (\(ReportText.markdownCode(candidate.evidence)))")
             }
         }
@@ -1231,9 +1245,9 @@ actor CleanupEngine {
 
     private func writeDeletionReport(candidates: [DeletionCandidate], scannedCount: Int, codexSortURL: URL, logsURL: URL) throws {
         try SafeFiles.createDirectory(logsURL)
-        var rows = [["tier", "size_bytes", "size", "path", "reason", "recommended_action", "keep_hint"]]
-        for candidate in candidates {
-            rows.append([
+        let report = logsURL.appendingPathComponent(sortReportName("deletion-candidates", extension: "csv"))
+        let rows = candidates.lazy.map { candidate in
+            [
                 candidate.tier.rawValue,
                 String(candidate.size),
                 candidate.size.cleanupCrewSizeString,
@@ -1241,10 +1255,9 @@ actor CleanupEngine {
                 candidate.reason,
                 candidate.recommendedAction,
                 candidate.keepHint
-            ])
+            ]
         }
-        let report = logsURL.appendingPathComponent(sortReportName("deletion-candidates", extension: "csv"))
-        try writeCSV(rows, to: report)
+        try writeCSV(rows, header: ["tier", "size_bytes", "size", "path", "reason", "recommended_action", "keep_hint"], to: report)
 
         var lines: [String] = []
         lines.append("# cleanupcrew Deletion Candidate Report")
@@ -1264,7 +1277,8 @@ actor CleanupEngine {
             lines.append("")
             lines.append("## \(tier.displayName)")
             lines.append("")
-            for candidate in candidates.filter({ $0.tier == tier }).prefix(250) {
+            let tierCandidates = candidates.filter { $0.tier == tier }
+            for candidate in listing(tierCandidates, lines: &lines) {
                 let rel = candidate.path.relativePath(from: codexSortURL)
                 let hint = candidate.keepHint.isEmpty ? "" : " (\(ReportText.markdownCode(candidate.keepHint)))"
                 lines.append("- \(candidate.size.cleanupCrewSizeString) \(ReportText.markdownCode(rel)) — \(candidate.reason)\(hint)")
@@ -1274,11 +1288,14 @@ actor CleanupEngine {
         try SafeFiles.writeNew(Data(lines.joined(separator: "\n").utf8), to: markdown)
     }
 
-    private func writeCSV(_ rows: [[String]], to url: URL) throws {
-        let body = rows.map { row in
-            row.map(ReportText.csvCell).joined(separator: ",")
-        }.joined(separator: "\n")
-        try SafeFiles.writeNew(Data(body.utf8), to: url)
+    private func writeCSV(_ rows: some Sequence<[String]>, header: [String]? = nil, to url: URL) throws {
+        var writer = try ReportWriter(url)
+        if let header { try writer.append(header.map(ReportText.csvCell).joined(separator: ",")) }
+        for (index, row) in rows.enumerated() {
+            if header != nil || index > 0 { try writer.append("\n") }
+            try writer.append(row.map(ReportText.csvCell).joined(separator: ","))
+        }
+        try writer.finish()
     }
 
     private func addCandidate(_ candidate: DeletionCandidate, to candidatesByPath: inout [String: DeletionCandidate]) {

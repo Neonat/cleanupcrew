@@ -263,7 +263,8 @@ mark { color: #433080; background: #e6dffe; font-weight: 620; border-radius: .2r
 .actions a { min-height: 44px; font-size: .93rem; color: var(--iris); }
 .actions .download { color: var(--muted); gap: .26em; }
 .actions a:hover { text-decoration: underline; }
-footer { border-top: 1px solid var(--line); padding: 1.3rem 0 2rem; color: var(--muted); font-size: .82rem; line-height: 1.65; }
+footer { flex-wrap: wrap; row-gap: .5rem; border-top: 1px solid var(--line); padding: 1.3rem 0 2rem; color: var(--muted); font-size: .82rem; line-height: 1.65; }
+footer .privacy { flex-basis: 100%; }
 footer a { color: inherit; }
 
 @container page (max-width: 65rem) {
