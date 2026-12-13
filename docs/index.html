@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f9f9fe">
   <title>Cleanup Crew for Mac · Lantern Festival demo</title>
@@ -12,7 +14,7 @@
   <meta property="og:image:alt" content="A folder of festival artwork against a sky of floating lanterns.">
   <link rel="icon" type="image/png" href="media/cleanup-crew.png">
   <link rel="preload" as="font" href="fonts/dm-sans-variable.woff2" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="watch.css?v=4">
+  <link rel="stylesheet" href="watch.css?v=5">
   <script src="watch.js?v=4" defer></script>
 </head>
 <body>
@@ -152,6 +154,7 @@
   </main>
 
   <footer>
+    <span class="privacy">GitHub Pages logs IP addresses for security. This demo uses no tracking scripts and asks for no email. <a href="https://github.com/Neonat/cleanupcrew#privacy-and-network">Privacy details</a></span>
     <span>Fictional files and original illustrations. <a href="https://github.com/Neonat/cleanupcrew/blob/main/docs/media/README.md">Media notes</a></span>
     <span>Music by <a href="https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/">HoliznaCC0, “Happy Dance”</a> · CC0 1.0</span>
   </footer>

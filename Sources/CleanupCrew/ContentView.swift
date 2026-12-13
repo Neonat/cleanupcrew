@@ -3,7 +3,9 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var downloadsURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
-    @State private var sortPlan: [SortPlanItem] = []
+    @State private var sortPreview = SortPreview()
+    @State private var exportPreview: ReportSummary?
+    private var sortPlan: [SortPlanItem] { sortPreview.items }
     @State private var selectedSortCategory: SortCategory?
     @State private var selectedSortItemID: SortPlanItem.ID?
     @State private var sortReportURL: URL?
@@ -34,6 +36,7 @@ struct ContentView: View {
             }
         }
         .onAppear(perform: loadRules)
+        .sheet(item: $exportPreview) { RedactedExportView(report: $0) }
         .sheet(item: $reportPreview) { report in
             VStack(alignment: .leading, spacing: 14) {
                 Text(report.url.lastPathComponent).font(.headline)
@@ -85,6 +88,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                redactedMenu
                 if isWorking {
                     ProgressView()
                         .controlSize(.small)
@@ -111,6 +115,32 @@ struct ContentView: View {
             summaryBar
         }
         .padding(18)
+    }
+
+    private var redactedMenu: some View {
+        Menu {
+            Button("Sort Preview…") { exportPreview = .sort(sortPreview) }
+                .disabled(sortReportURL == nil)
+            Button("Delete Review…") {
+                exportPreview = .review(.deletion, tiers: deletionCandidates.lazy.map(\.tier))
+            }
+            .disabled(deletionCandidates.isEmpty)
+            Button("App Leftovers…") {
+                exportPreview = .review(.leftovers, tiers: appLeftoverCandidates.lazy.map(\.tier))
+            }
+            .disabled(appLeftoverCandidates.isEmpty)
+            Button("Quarantine…") {
+                exportPreview = .review(.quarantine, tiers: quarantinedAppLeftovers.lazy.map(\.tier))
+            }
+            .disabled(quarantinedAppLeftovers.isEmpty)
+            Divider()
+            Button("Last Operation…") { exportPreview = .activity(operationSummary) }
+        } label: {
+            Label("Export Redacted", systemImage: "lock.doc")
+        }
+        .fixedSize()
+        .help("Preview counts without file paths or personal details before saving a new CSV.")
+        .disabled(isWorking || logEntries.isEmpty)
     }
 
     private var summaryBar: some View {
@@ -166,7 +196,7 @@ struct ContentView: View {
 
             sortTable
 
-            if let item = sortPlan.first(where: { $0.id == selectedSortItemID }) {
+            if let id = selectedSortItemID, let item = sortPlan.first(where: { $0.id == id }) {
                 sortItemDetails(item)
             }
         }
@@ -185,9 +215,9 @@ struct ContentView: View {
             Button {
                 executeSort()
             } label: {
-                Label("Move All \(sortPlan.filter(\.isMovable).count) Files", systemImage: "arrow.down.doc")
+                Label("Move All \(sortPreview.proposed) Files", systemImage: "arrow.down.doc")
             }
-            .disabled(isWorking || ruleLoadError != nil || sortWasApplied || !sortPlan.contains(where: \.isMovable))
+            .disabled(isWorking || ruleLoadError != nil || sortWasApplied || sortPreview.proposed == 0)
 
             Spacer()
 
@@ -228,8 +258,8 @@ struct ContentView: View {
     }
 
     private var sortFilters: some View {
-        let counts = Dictionary(grouping: sortPlan, by: \.category).mapValues(\.count)
-        let proposed = sortPlan.filter(\.isMovable).count
+        let counts = sortPreview.byCategory.mapValues(\.count)
+        let proposed = sortPreview.proposed
         let review = counts[.review, default: 0]
 
         return VStack(alignment: .leading, spacing: 6) {
@@ -267,44 +297,44 @@ struct ContentView: View {
     }
 
     private var sortTable: some View {
-        let visiblePlan = selectedSortCategory.map { category in
-            sortPlan.filter { $0.category == category }
-        } ?? sortPlan
+        let visiblePlan = sortPreview.rows(in: selectedSortCategory)
+        return ResultTable(items: visiblePlan, onPageChange: { selectedSortItemID = nil }) { rows in
+            Table(rows, selection: $selectedSortItemID) {
+                TableColumn("Name") { item in
+                    Text(ReportText.visible(item.filename))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(ReportText.visible(item.filename))
+                }
+                .width(min: 140, ideal: 230)
 
-        return Table(visiblePlan, selection: $selectedSortItemID) {
-            TableColumn("Name") { item in
-                Text(ReportText.visible(item.filename))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(ReportText.visible(item.filename))
-            }
-            .width(min: 140, ideal: 230)
+                TableColumn("Category") { item in
+                    Text(item.displayCategory)
+                        .lineLimit(1)
+                        .help(item.category.description)
+                }
+                .width(min: 110, ideal: 140)
 
-            TableColumn("Category") { item in
-                Text(item.displayCategory)
-                    .lineLimit(1)
-                    .help(item.category.description)
-            }
-            .width(min: 110, ideal: 140)
+                TableColumn("Planned Destination") { item in
+                    let path = item.destination?.relativePath(from: downloadsURL) ?? "Stays in place"
+                    Text(ReportText.visible(path))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .foregroundStyle(item.isMovable ? .primary : .secondary)
+                        .help(ReportText.visible(path))
+                }
+                .width(min: 145, ideal: 240)
 
-            TableColumn("Planned Destination") { item in
-                let path = item.destination?.relativePath(from: downloadsURL) ?? "Stays in place"
-                Text(ReportText.visible(path))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .foregroundStyle(item.isMovable ? .primary : .secondary)
-                    .help(ReportText.visible(path))
+                TableColumn("Reason") { item in
+                    Text(ReportText.visible(item.note))
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
+                        .help(ReportText.visible(item.note))
+                }
+                .width(min: 140, ideal: 245)
             }
-            .width(min: 145, ideal: 240)
-
-            TableColumn("Reason") { item in
-                Text(ReportText.visible(item.note))
-                    .lineLimit(1)
-                    .foregroundStyle(.secondary)
-                    .help(ReportText.visible(item.note))
-            }
-            .width(min: 140, ideal: 245)
         }
+        .id(selectedSortCategory)
         .overlay {
             if visiblePlan.isEmpty && !isWorking {
                 if sortReportURL == nil {
@@ -381,7 +411,7 @@ struct ContentView: View {
                 } label: {
                     Label("Move Safe Tiers to _Delete Review", systemImage: "archivebox")
                 }
-                .disabled(isWorking || deletionCandidates.filter { $0.tier != .manualReview }.isEmpty)
+                .disabled(isWorking || deletionCandidates.allSatisfy { $0.tier == .manualReview })
 
                 Spacer()
                 Text(candidateSummary)
@@ -390,27 +420,29 @@ struct ContentView: View {
             .padding(.horizontal, 18)
             .padding(.top, 18)
 
-            Table(deletionCandidates) {
-                TableColumn("Tier") { candidate in
-                    Text(candidate.tier.displayName)
-                        .foregroundStyle(color(for: candidate.tier))
-                }
-                TableColumn("Name") { candidate in
-                    Text(ReportText.visible(candidate.filename))
-                        .lineLimit(1)
-                }
-                TableColumn("Size") { candidate in
-                    Text(candidate.size.cleanupCrewSizeString)
-                        .foregroundStyle(.secondary)
-                }
-                TableColumn("Reason") { candidate in
-                    Text(candidate.reason)
-                        .lineLimit(1)
-                }
-                TableColumn("Keep Hint") { candidate in
-                    Text(ReportText.visible(candidate.keepHint))
-                        .lineLimit(1)
-                        .foregroundStyle(.secondary)
+            ResultTable(items: deletionCandidates) { rows in
+                Table(rows) {
+                    TableColumn("Tier") { candidate in
+                        Text(candidate.tier.displayName)
+                            .foregroundStyle(color(for: candidate.tier))
+                    }
+                    TableColumn("Name") { candidate in
+                        Text(ReportText.visible(candidate.filename))
+                            .lineLimit(1)
+                    }
+                    TableColumn("Size") { candidate in
+                        Text(candidate.size.cleanupCrewSizeString)
+                            .foregroundStyle(.secondary)
+                    }
+                    TableColumn("Reason") { candidate in
+                        Text(candidate.reason)
+                            .lineLimit(1)
+                    }
+                    TableColumn("Keep Hint") { candidate in
+                        Text(ReportText.visible(candidate.keepHint))
+                            .lineLimit(1)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -432,7 +464,7 @@ struct ContentView: View {
                 } label: {
                     Label("Move Safe Tiers to Quarantine", systemImage: "archivebox")
                 }
-                .disabled(isWorking || appLeftoverCandidates.filter { $0.tier != .manualReview }.isEmpty)
+                .disabled(isWorking || appLeftoverCandidates.allSatisfy { $0.tier == .manualReview })
 
                 Button {
                     showFolder(appLeftoverQuarantineURL())
@@ -469,27 +501,29 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 18)
 
-                Table(appLeftoverCandidates) {
-                    TableColumn("Tier") { candidate in
-                        Text(candidate.tier.displayName)
-                            .foregroundStyle(color(for: candidate.tier))
-                    }
-                    TableColumn("Name") { candidate in
-                        Text(ReportText.visible(candidate.filename))
-                            .lineLimit(1)
-                    }
-                    TableColumn("Size") { candidate in
-                        Text(candidate.size.cleanupCrewSizeString)
-                            .foregroundStyle(.secondary)
-                    }
-                    TableColumn("Path") { candidate in
-                        Text(ReportText.visible(candidate.path.path))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    TableColumn("Reason") { candidate in
-                        Text(candidate.reason)
-                            .lineLimit(1)
+                ResultTable(items: appLeftoverCandidates) { rows in
+                    Table(rows) {
+                        TableColumn("Tier") { candidate in
+                            Text(candidate.tier.displayName)
+                                .foregroundStyle(color(for: candidate.tier))
+                        }
+                        TableColumn("Name") { candidate in
+                            Text(ReportText.visible(candidate.filename))
+                                .lineLimit(1)
+                        }
+                        TableColumn("Size") { candidate in
+                            Text(candidate.size.cleanupCrewSizeString)
+                                .foregroundStyle(.secondary)
+                        }
+                        TableColumn("Path") { candidate in
+                            Text(ReportText.visible(candidate.path.path))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        TableColumn("Reason") { candidate in
+                            Text(candidate.reason)
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
@@ -504,28 +538,30 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 18)
 
-                Table(quarantinedAppLeftovers) {
-                    TableColumn("Tier") { item in
-                        Text(item.tier.displayName)
-                            .foregroundStyle(color(for: item.tier))
-                    }
-                    TableColumn("Name") { item in
-                        Text(ReportText.visible(item.filename))
-                            .lineLimit(1)
-                    }
-                    TableColumn("Size") { item in
-                        Text(item.size.cleanupCrewSizeString)
-                            .foregroundStyle(.secondary)
-                    }
-                    TableColumn("Restore To") { item in
-                        Text(ReportText.visible(item.originalPath.path))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    TableColumn("Quarantine Path") { item in
-                        Text(ReportText.visible(item.quarantinePath.path))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                ResultTable(items: quarantinedAppLeftovers) { rows in
+                    Table(rows) {
+                        TableColumn("Tier") { item in
+                            Text(item.tier.displayName)
+                                .foregroundStyle(color(for: item.tier))
+                        }
+                        TableColumn("Name") { item in
+                            Text(ReportText.visible(item.filename))
+                                .lineLimit(1)
+                        }
+                        TableColumn("Size") { item in
+                            Text(item.size.cleanupCrewSizeString)
+                                .foregroundStyle(.secondary)
+                        }
+                        TableColumn("Restore To") { item in
+                            Text(ReportText.visible(item.originalPath.path))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                        TableColumn("Quarantine Path") { item in
+                            Text(ReportText.visible(item.quarantinePath.path))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
                     }
                 }
                 .frame(minHeight: 160)
@@ -603,7 +639,7 @@ struct ContentView: View {
     }
 
     private func resetPreview() {
-        sortPlan = []
+        sortPreview = SortPreview()
         selectedSortCategory = nil
         selectedSortItemID = nil
         sortReportURL = nil
@@ -623,6 +659,8 @@ struct ContentView: View {
             generatedGuide = nil
             sortMoveLogURL = nil
             deletionCandidates = []
+            appLeftoverCandidates = []
+            quarantinedAppLeftovers = []
             operationSummary = OperationSummary(title: "Folder Changed", message: "Preview the sort for the selected folder.")
             appendLog("Selected \(url.path)")
         }
@@ -635,17 +673,18 @@ struct ContentView: View {
         operationSummary = OperationSummary(title: "Sort Preview")
 
         runTask("Building sort preview") {
-            let plan = try await engine.buildSortPlan(downloadsURL: downloadsURL, rules: rules)
-            let reportURL = try await engine.writeSortReport(plan: plan, downloadsURL: downloadsURL, logsURL: logsURL())
+            let preview = try await engine.preparePreview(downloadsURL: downloadsURL, rules: rules)
+            let plan = preview.items
+            let reportURL = try await engine.writeSortReport(preview: preview, downloadsURL: downloadsURL, logsURL: logsURL())
             let guideURL = try await engine.writeSortGuide(downloadsURL: downloadsURL)
             await MainActor.run {
                 generatedGuide = guideURL
-                sortPlan = plan
+                sortPreview = preview
                 sortReportURL = reportURL
                 operationSummary = OperationSummary(
                     title: "Sort Preview",
                     scanned: plan.count,
-                    skipped: plan.filter { !$0.isMovable }.count,
+                    skipped: plan.count - preview.proposed,
                     message: "Preview ready. No files moved."
                 )
                 appendLog("Created sort preview with \(plan.count) items.")
@@ -656,7 +695,7 @@ struct ContentView: View {
     private func executeSort() {
         loadRules()
         let plan = sortPlan
-        guard !sortWasApplied, plan.contains(where: \.isMovable) else { return }
+        guard !sortWasApplied, sortPreview.proposed > 0 else { return }
 
         runTask("Executing sort") {
             let summary = try await engine.executeSort(plan: plan, logsURL: logsURL())
@@ -670,7 +709,7 @@ struct ContentView: View {
                     skipped: summary.skipped,
                     conflicts: summary.conflicts,
                     errors: summary.errors,
-                    message: summary.moved < plan.filter(\.isMovable).count
+                    message: summary.moved < sortPreview.proposed
                         ? "Moved \(summary.moved) items. Open the move log for skipped moves."
                         : "Moved \(summary.moved) items into Codex Sort."
                 )

@@ -53,6 +53,18 @@ Cleanup Crew runs its sorting and cleanup checks locally. Opening the app, previ
 
 Rules stay in a per-user file under `~/Library/Application Support/CleanupCrew/Profiles`. Reports remain under `Codex Sort/_CleanupCrew Logs` in the folder you select and contain full file paths and match reasons. If that folder is cloud-synced or shared, your own sync or sharing settings may expose those reports. New reports use owner-only file permissions where the filesystem supports them. Cleanup Crew runs with your macOS user permissions. Packaged builds use Hardened Runtime. App Sandbox is off. See [Security and releases](SECURITY.md) for the limits of these protections.
 
+### Share a report safely
+
+Choose **Export Redacted** in the app header, select a report, then review the counts before choosing a folder. Each export creates a new CSV. Only standard labels and totals across all pages are included. Filenames, project names, rule details, full paths, emails, IP addresses and free-text errors are omitted. Counts can still reveal something about your work. The export stays on your Mac until you share or sync it.
+
+Keep detailed reports private. They can include addresses or personal information in filenames or match reasons. Older files may have broader permissions. Exporting a summary leaves those files alone.
+
+### Third-party services
+
+- **Demo** — [GitHub Pages logs visitor IP addresses for security](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). The player uses local assets, has no analytics scripts and collects no emails. It sends no referrer when you follow a link.
+- **Installation** — GitHub and Homebrew receive network requests when you download, install or update. GitHub handles account information under its [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). [Homebrew analytics](https://docs.brew.sh/Analytics) can include package names, options and system details. Check your setting with `brew analytics`. To opt out for one command, prefix it with `HOMEBREW_NO_ANALYTICS=1`.
+- **Support** — GitHub issues are public. Keep your rules and detailed logs private. Share a redacted summary or invented examples when asking for help.
+
 ## Workflow
 
 1. Choose a Downloads-like folder and select **Preview Sort**. Use the category filter to see its definition and select a file to see its full source, destination, and reason.
@@ -61,6 +73,8 @@ Rules stay in a per-user file under `~/Library/Application Support/CleanupCrew/P
 4. In **App Leftovers**, scan common user Library locations for data whose app does not appear installed.
 5. Review the results and move eligible tiers into `~/Library/Application Support/CleanupCrew/Quarantine`.
 6. Refresh the quarantine list and restore app leftovers if needed. A conflicting destination receives a suffix instead of being overwritten.
+
+The Sort, Delete Review, App Leftovers and Quarantine tables show up to 100 rows per page. Filtering resets the page. Actions such as Move All apply to the full set of eligible items, including other pages and filtered rows. Markdown review summaries show the first 250 entries per tier and flag omitted rows. The matching detailed CSV contains the complete list.
 
 File moves and quarantine preserve the files for your review. You decide what to delete in Finder. A risk tier is a heuristic classification and still requires review. Downloads candidates and Library leftovers use different quarantine locations.
 

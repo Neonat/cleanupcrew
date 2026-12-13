@@ -68,7 +68,7 @@ struct FileSafetyTests {
         let root = try temporaryFolder()
         let engine = CleanupEngine()
         let logs = root.child("Codex Sort", "_CleanupCrew Logs")
-        let preview = try await engine.writeSortReport(plan: [], downloadsURL: root, logsURL: logs)
+        let preview = try await engine.writeSortReport(preview: SortPreview(), downloadsURL: root, logsURL: logs)
         let guide = try await engine.writeSortGuide(downloadsURL: root)
         let result = try await engine.executeSort(plan: [], logsURL: logs)
         let log = try #require(result.logURL)

@@ -30,3 +30,28 @@ enum ReportText {
         return "\(fence) \(text) \(fence)"
     }
 }
+
+/// Flush in chunks so a large report never needs a second, joined copy in memory.
+struct ReportWriter {
+    private let handle: FileHandle
+    private var buffer = Data()
+
+    init(_ url: URL) throws {
+        handle = try SafeFiles.createFile(url)
+    }
+
+    mutating func append(_ text: String) throws {
+        buffer.append(contentsOf: text.utf8)
+        if buffer.count >= 64 * 1024 { try flush() }
+    }
+
+    private mutating func flush() throws {
+        try handle.write(contentsOf: buffer)
+        buffer.removeAll(keepingCapacity: true)
+    }
+
+    mutating func finish() throws {
+        try flush()
+        try handle.close()
+    }
+}

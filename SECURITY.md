@@ -16,6 +16,20 @@ Cleanup Crew is a native app for macOS 14 and later. It runs as the current user
 
 These safeguards do not isolate the app from other processes running as the same user. Avoid concurrent edits, shared writable directories and locations controlled by someone else. No release check is a substitute for testing the final download on a clean Mac or an independent security review.
 
+## Reports and hosting
+
+Use **Export Redacted** to generate a separate counts-only CSV. Cleanup Crew builds this file from fixed labels and integers. It never parses your detailed report to guess which strings are safe to share. Review the summary before sharing it. Detailed reports can still contain sensitive file paths and matching criteria.
+
+The demo on [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection) uses a restrictive HTML Content Security Policy and a no-referrer policy. Its scripts, styles, fonts, images and videos come from the same origin. GitHub logs IP addresses for security. The app sends no rules or reports to GitHub or Homebrew. See [third-party services](README.md#third-party-services) for installation analytics.
+
+The HTML policy blocks outbound script connections, form submissions and embedded frames. Controlling who can embed the demo requires an HTTP response header. [Browsers ignore frame-ancestors in HTML meta tags](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors).
+
+## Repository protections
+
+Changes to both main branches go through pull requests. The app workflow checks the demo policy and runs the Swift tests and local release rehearsal. The tap workflow installs and tests the proposed formula on macOS. Keep the checks enabled when changing either workflow.
+
+Immutable releases protect published tags and assets going forward. Review the exact commit and all assets before publication. Attach files to a draft first, then publish it. A correction requires a new version. Check the published asset digest against the tested package before updating the tap.
+
 ## Installing from Homebrew
 
 The [Homebrew formula](https://github.com/Neonat/homebrew-tap/blob/main/Formula/cleanupcrew.rb) pins the app source and the portable package by SHA-256. The package contains source code, scripts and Homebrew metadata. Homebrew runs the build in its post-install sandbox and signs the resulting app locally. The nested SwiftPM sandbox is disabled for this step because Homebrew already runs it in a sandbox. The app itself runs with your account's permissions.
