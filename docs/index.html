@@ -3,68 +3,93 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f8fc">
-  <meta name="description" content="Watch Cleanup Crew group related Downloads with a rule you define.">
-  <title>Watch Cleanup Crew</title>
-  <style>
-    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f8fc; color: #14283d; }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    a { color: #126399; }
-    a:focus-visible, video:focus-visible { outline: 3px solid #139fae; outline-offset: 4px; }
-    .shell { width: min(100% - 2rem, 1100px); margin: auto; }
-    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
-    .brand { color: #14283d; font-size: 1.05rem; font-weight: 750; letter-spacing: -.02em; text-decoration: none; }
-    .repo { font-size: .9rem; font-weight: 600; text-underline-offset: 3px; }
-    main { padding: clamp(2rem, 5vw, 4.5rem) 0 5rem; }
-    .eyebrow { color: #0b7d8b; font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
-    h1 { max-width: 780px; margin: .65rem 0 .8rem; font-size: clamp(2.5rem, 5.6vw, 5rem); line-height: 1.04; letter-spacing: -.055em; }
-    .intro { max-width: 700px; margin: 0 0 2rem; color: #43566b; font-size: clamp(1rem, 1.5vw, 1.18rem); line-height: 1.6; }
-    .player { margin: 0 0 3rem; scroll-margin-top: 1.5rem; }
-    .frame { overflow: hidden; border: 1px solid #d5e2ec; border-radius: 18px; background: #dbeaf3; box-shadow: 0 18px 54px rgba(22, 61, 92, .13); }
-    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #dbeaf3; }
-    .under { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-top: .9rem; }
-    h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
-    .duration { color: #607287; font-size: .9rem; white-space: nowrap; }
-    .copy { margin: .65rem 0 0; color: #52657a; line-height: 1.55; }
-    .secondary { max-width: 770px; }
-    footer { border-top: 1px solid #dce5ed; padding: 1.4rem 0 2rem; color: #64758a; font-size: .86rem; line-height: 1.5; }
-    @media (max-width: 640px) { .shell { width: min(100% - 1.25rem, 1100px); } .frame { border-radius: 10px; } .under { align-items: start; } }
-  </style>
+  <meta name="theme-color" content="#f9f9fe">
+  <title>Cleanup Crew for Mac · Lantern Festival demo</title>
+  <meta name="description" content="Watch Cleanup Crew sort Downloads on a Mac. One filename rule brings four festival files together, with a preview before anything moves.">
+  <meta property="og:title" content="Cleanup Crew for Mac · Lantern Festival">
+  <meta property="og:description" content="See how a personal rule brings a festival soundtrack, poster and photos together in one folder.">
+  <meta property="og:image" content="https://neonat.github.io/cleanupcrew/media/lantern-festival-poster.jpg">
+  <meta property="og:image:alt" content="A folder of festival artwork against a sky of floating lanterns.">
+  <link rel="icon" type="image/png" href="media/cleanup-crew.png">
+  <link rel="preload" as="font" href="fonts/dm-sans-variable.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="watch.css">
+  <script src="watch.js" defer></script>
 </head>
 <body>
-  <div class="shell">
-    <header>
-      <a class="brand" href="./">Cleanup Crew</a>
-      <a class="repo" href="https://github.com/Neonat/cleanupcrew">View the Mac app on GitHub ↗</a>
-    </header>
-    <main>
-      <p class="eyebrow">Native macOS app · personal project</p>
-      <h1>You know they belong together.<br>Now Cleanup Crew does too.</h1>
-      <p class="intro">A rule you create can group related downloads across file types. Watch a fictional Lantern Festival project move from a crowded Downloads folder into a folder you can understand.</p>
-      <section class="player" id="demo" aria-labelledby="demo-heading">
-        <div class="frame">
-          <video controls playsinline preload="metadata" poster="media/lantern-festival-cover.png" aria-label="Cleanup Crew 24-second product demo">
-            <source src="media/lantern-festival-demo.mp4" type="video/mp4">
-            Your browser cannot play this video. <a href="media/lantern-festival-demo.mp4">Download the demo MP4</a>.
-          </video>
-        </div>
-        <div class="under"><h2 id="demo-heading">The full demo</h2><span class="duration">24 seconds · with sound</span></div>
-        <p class="copy">Preview where files will go, move them, and leave uncertain items for review. Nothing is deleted.</p>
-      </section>
-      <section class="player secondary" id="reel" aria-labelledby="reel-heading">
-        <div class="frame">
-          <video controls playsinline preload="metadata" poster="media/lantern-festival-cover.png" aria-label="Cleanup Crew 12-second product reel">
-            <source src="media/lantern-festival-reel.mp4" type="video/mp4">
-            Your browser cannot play this video. <a href="media/lantern-festival-reel.mp4">Download the reel MP4</a>.
-          </video>
-        </div>
-        <div class="under"><h2 id="reel-heading">The quick reel</h2><span class="duration">12 seconds · with sound</span></div>
-      </section>
-    </main>
-    <footer>
-      Fictional files and original illustrations. Music: <a href="https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/">“Happy Dance” by HoliznaCC0</a>, CC0 1.0. <a href="https://github.com/Neonat/cleanupcrew/blob/main/docs/media/README.md">Media details</a>.
-    </footer>
-  </div>
+  <header>
+    <a class="brand" href="./">
+      <img src="media/cleanup-crew.png" alt="" width="48" height="48">
+      Cleanup Crew <span>for macOS</span>
+    </a>
+    <nav aria-label="Choose a video">
+      <a href="#demo" data-file="media/lantern-festival-demo.mp4?v=2" data-poster="media/lantern-festival-poster.jpg" aria-label="Full demo, 24 seconds">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="15" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke-linejoin="round"/></svg>
+        Full demo <span>0:24</span>
+      </a>
+      <a href="#reel" data-file="media/lantern-festival-reel.mp4?v=2" data-poster="media/lantern-festival-reel.jpg" aria-label="Quick reel, 12 seconds">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 12h18M12 4v16"/></svg>
+        Quick reel <span>0:12</span>
+      </a>
+    </nav>
+    <a class="github" href="https://github.com/Neonat/cleanupcrew">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.2.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.9 2.7 1.3 3.4 1 .1-.7.4-1.3.7-1.5-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11.1 11.1 0 0 1 5.9 0C17 5 18 5.3 18 5.3c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.3.8 1.1.8 2.2v3.1c0 .4.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>
+      GitHub
+      <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg>
+    </a>
+  </header>
+
+  <main>
+    <h1>You know they belong together.<br><em>Now Cleanup Crew does too.</em></h1>
+    <div class="theater" hidden>
+      <div class="screen">
+        <video playsinline preload="none" aria-describedby="story"></video>
+        <button class="play" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4.7c0-1.4 1.6-2.2 2.8-1.5l11 7.3a1.8 1.8 0 0 1 0 3l-11 7.3A1.8 1.8 0 0 1 6 19.3z"/></svg>
+        </button>
+      </div>
+      <p class="error" role="alert" hidden>Playback is unavailable. Try the download link below.</p>
+      <div class="chapters" role="group" aria-label="Play the demo from a chapter">
+        <button type="button" data-start="0"><span>0:00</span>Downloads</button>
+        <button type="button" data-start="5"><span>0:05</span>Add a rule</button>
+        <button type="button" data-start="10"><span>0:10</span>Preview moves</button>
+        <button type="button" data-start="15"><span>0:15</span>See the result</button>
+      </div>
+      <p class="reel-note" hidden>Four views at once. <a href="#demo">Watch step by step</a></p>
+    </div>
+    <noscript>
+      <video id="demo" controls playsinline preload="none" src="media/lantern-festival-demo.mp4?v=2" poster="media/lantern-festival-poster.jpg" aria-label="Full demo, 24 seconds"></video>
+      <video id="reel" controls playsinline preload="none" src="media/lantern-festival-reel.mp4?v=2" poster="media/lantern-festival-reel.jpg" aria-label="Quick reel, 12 seconds"></video>
+    </noscript>
+
+    <section aria-labelledby="story-heading">
+      <div>
+        <h2 id="story-heading">The Lantern Festival rule</h2>
+        <p id="story">Cleanup Crew previews five moves. A filename rule sends a soundtrack and three images to <strong>Projects / Lantern Festival</strong>. <strong>Budget.xlsx</strong> goes to Documents. The <strong>Old drafts</strong> folder stays in Downloads for review. Nothing is deleted.</p>
+        <details>
+          <summary>What did the rule match?</summary>
+          <p>The rule looks for any of four phrases in a filename. Each matching file goes into the same project folder, regardless of file type.</p>
+          <ul>
+            <li><mark>LanternMix</mark>.wav</li>
+            <li><mark>LanternPoster</mark>.jpg</li>
+            <li><mark>LanternStage</mark>.png</li>
+            <li><mark lang="ja">灯り</mark><span lang="ja">_ライブ</span>.jpg</li>
+          </ul>
+        </details>
+      </div>
+      <div class="actions">
+        <a href="https://github.com/Neonat/cleanupcrew#personal-rules">Create your own rule
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 16 16 4M5 4h11v11"/></svg>
+        </a>
+        <a class="download" hidden download>Download <span></span>
+          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Fictional files and original illustrations. <a href="https://github.com/Neonat/cleanupcrew/blob/main/docs/media/README.md">Media notes</a></span>
+    <span>Music by <a href="https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/">HoliznaCC0, “Happy Dance”</a> · CC0 1.0</span>
+  </footer>
 </body>
 </html>

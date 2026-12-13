@@ -2,7 +2,7 @@
 
 The cover, reel, and demo illustrate a user-created **Lantern Festival** rule with synthetic files. The app does not include the rule, sample files, or these media assets. The illustrated rule was checked against the app's sort engine with synthetic files: five files moved to the shown categories and one folder stayed for review. No files were deleted.
 
-The visuals were drawn for this project without third-party characters, logos, game footage, or personal Downloads. The software's MIT license does not cover the cover or videos.
+The videos, README cover and web posters use original illustrations and fictional files. The software's MIT license excludes these demo assets. The watch page uses a locally hosted copy of [DM Sans](../fonts/DM-Sans-OFL.txt) under the SIL Open Font License.
 
 ## Soundtrack
 
