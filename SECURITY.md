@@ -16,7 +16,15 @@ Cleanup Crew is a native app for macOS 14 and later. It runs as the current user
 
 These safeguards do not isolate the app from other processes running as the same user. Avoid concurrent edits, shared writable directories and locations controlled by someone else. No release check is a substitute for testing the final download on a clean Mac or an independent security review.
 
+## Installing from Homebrew
+
+The [Homebrew formula](https://github.com/Neonat/homebrew-tap/blob/main/Formula/cleanupcrew.rb) pins the app source and the portable package by SHA-256. The package contains source code, scripts and Homebrew metadata. Homebrew runs the build in its post-install sandbox and signs the resulting app locally. The nested SwiftPM sandbox is disabled for this step because Homebrew already runs it in a sandbox. The app itself runs with your account's permissions.
+
+Run `cleanupcrew --verify` to check the local signature, bundle contents, runtime flags and linked libraries. This check cannot certify the publisher or detect every unsafe behaviour. Compare the formula's pinned commit to the [app source](https://github.com/Neonat/cleanupcrew) before installing if you need to audit the code.
+
 ## Release checklist
+
+Use this checklist to distribute a prebuilt Mac app. A Homebrew source package contains no prebuilt app.
 
 1. Review and commit the intended changes. From a clean checkout, run `Scripts/package-release.sh --check`. It tests the committed Swift sources, builds a local app, extracts a test ZIP and confirms the release verifier refuses ad hoc signing. Build files and synthetic fixtures remain in the printed working directory. This rehearsal requires no Apple credentials.
 2. Use a trusted Mac with a current Xcode installation. Configure the signing key and its **Developer ID Application** certificate in Keychain. The script expects one valid identity for the chosen team. Use `xcrun notarytool store-credentials CleanupCrew` interactively to create a Keychain profile. Keep secrets out of Git, shell history, build logs and chat.

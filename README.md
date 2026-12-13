@@ -4,7 +4,7 @@ A native macOS app for reviewing and organising a Downloads folder. It builds a 
 
 Cleanup Crew starts with general file categories. Add your own projects, subjects and folders in **Rules**. Every macOS user has a separate local profile.
 
-[Video](#video) · [Privacy and network](#privacy-and-network) · [Workflow](#workflow) · [Personal rules](#personal-rules) · [Build and run](#build-and-run) · [Stack and architecture](#stack-and-architecture) · [Protection rules](#protection-rules) · [Security and releases](SECURITY.md)
+[Install with Homebrew](#install-with-homebrew) · [Video](#video) · [Privacy and network](#privacy-and-network) · [Workflow](#workflow) · [Personal rules](#personal-rules) · [Build and run](#build-and-run) · [Stack and architecture](#stack-and-architecture) · [Protection rules](#protection-rules) · [Security and releases](SECURITY.md)
 
 ## Video
 
@@ -17,6 +17,33 @@ Cleanup Crew starts with general file categories. Add your own projects, subject
 Cleanup Crew is a personal, not-for-profit project. The demo uses original illustrations and synthetic files. Its soundtrack uses ["Happy Dance" by HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/power-pop/happy-dance-2/), published under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), mixed with original interface sounds. See the [media notes](docs/media/README.md) for provenance.
 
 The MIT license covers the software; the cover and videos are separate demo media. The music retains its own CC0 dedication.
+
+## Install with Homebrew
+
+You’ll need macOS 14 or later, [Homebrew](https://brew.sh/) 7 or later and Swift 6 from Xcode or its Command Line Tools. If Swift is missing, run `xcode-select --install` first.
+
+In Terminal, install Cleanup Crew and open it.
+
+```sh
+brew install Neonat/tap/cleanupcrew
+cleanupcrew
+```
+
+Homebrew checks the source package against the SHA-256 checksum in the [Cleanup Crew formula](https://github.com/Neonat/homebrew-tap/blob/main/Formula/cleanupcrew.rb). Your Mac then compiles and signs the app locally. No paid Apple Developer account is needed. Leave Gatekeeper enabled.
+
+Running `cleanupcrew` opens the app and leaves your files in place. Choose a folder and select **Preview Sort** to review each file’s destination before moving anything.
+
+| To | Run in Terminal |
+| --- | --- |
+| Open Cleanup Crew | `cleanupcrew` |
+| Show the app in Finder | `cleanupcrew --reveal` |
+| Check the installed version | `cleanupcrew --version` |
+| Verify the local signature and app files | `cleanupcrew --verify` |
+| Update after quitting the app | `brew update && brew upgrade Neonat/tap/cleanupcrew` |
+
+A successful `cleanupcrew --verify` ends with `Local signature and bundle checked. Public distribution is blocked.` This copy has an ad hoc signature and no Apple notarisation ticket. Share the install command so others can build their own copy.
+
+If compilation was interrupted, check that `swift --version` reports Swift 6 or later, then run `brew postinstall Neonat/tap/cleanupcrew`. Your [personal rules](#personal-rules) live outside the Homebrew installation.
 
 ## Privacy and network
 
@@ -63,7 +90,7 @@ Scripts/build-app.sh
 
 The script produces an ad hoc signed app at `dist/cleanupcrew.app` for this Mac. It keeps the previous bundle in a build subfolder under `dist`. Open the new bundle in Finder.
 
-**Do not distribute this local build.** Public builds require Developer ID signing, Apple notarization, a stapled ticket and macOS distribution checks. [Read the release checklist](SECURITY.md#release-checklist) before sharing a binary.
+**Keep this local build on your Mac.** The Homebrew tap distributes source code. Any prebuilt app we publish must pass Developer ID signing, Apple notarisation, ticket stapling and macOS distribution checks. [Read the release checklist](SECURITY.md#release-checklist) before sharing a binary.
 
 Run a debug build from the repository root.
 
@@ -96,7 +123,7 @@ The engine classifies files using names, paths, extensions, content hashes, and 
 | [Models.swift](Sources/CleanupCrew/Models.swift) | Categories, risk tiers, candidates, and summaries |
 | [SafeFiles.swift](Sources/CleanupCrew/SafeFiles.swift) | Private file creation, bounded reads and exclusive moves |
 | [ReportText.swift](Sources/CleanupCrew/ReportText.swift) | Filename display, CSV quoting and Markdown formatting |
-| [build-app.sh](Scripts/build-app.sh) | Local build and signing |
+| [build-app.sh](Scripts/build-app.sh) and [bundle-app.sh](Scripts/bundle-app.sh) | Local compilation and the shared app packaging and signing step |
 | [package-release.sh](Scripts/package-release.sh) and [verify-app.sh](Scripts/verify-app.sh) | Public signing, notarization and checks on the extracted app |
 
 ## Protection rules
