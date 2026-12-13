@@ -29,7 +29,9 @@ brew install Neonat/tap/cleanupcrew
 cleanupcrew
 ```
 
-Homebrew checks the source package against the SHA-256 checksum in the [Cleanup Crew formula](https://github.com/Neonat/homebrew-tap/blob/main/Formula/cleanupcrew.rb). Your Mac then compiles and signs the app locally. No paid Apple Developer account is needed. Leave Gatekeeper enabled.
+Homebrew calls a repository of installation recipes a *tap*. `Neonat/tap` is shorthand for [Neonat/homebrew-tap](https://github.com/Neonat/homebrew-tap), where the [Cleanup Crew formula](https://github.com/Neonat/homebrew-tap/blob/main/Formula/cleanupcrew.rb) lives. Homebrew adds it automatically.
+
+Homebrew checks the source package against the formula’s SHA-256 checksum. Your Mac then compiles and signs the app locally. No paid Apple Developer account is needed. Leave Gatekeeper enabled.
 
 Running `cleanupcrew` opens the app and leaves your files in place. Choose a folder and select **Preview Sort** to review each file’s destination before moving anything.
 
