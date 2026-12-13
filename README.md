@@ -8,9 +8,9 @@ Cleanup Crew starts with general file categories. Add your own projects, subject
 
 ## Video
 
-[![Cleanup Crew demo cover showing files moving into a Lantern Festival folder](docs/media/lantern-festival-cover.png)](https://neonat.github.io/cleanupcrew-public/#demo)
+[![Cleanup Crew demo cover showing files moving into a Lantern Festival folder](docs/media/lantern-festival-cover.png)](https://neonat.github.io/cleanupcrew/#demo)
 
-[Watch the 24-second demo in your browser](https://neonat.github.io/cleanupcrew-public/#demo) · [Watch the 12-second reel](https://neonat.github.io/cleanupcrew-public/#reel)
+[Watch the 24-second demo in your browser](https://neonat.github.io/cleanupcrew/#demo) · [Watch the 12-second reel](https://neonat.github.io/cleanupcrew/#reel)
 
 **You know they belong together. Now Cleanup Crew does too.** The video follows an example rule that groups `LanternMix.wav`, `LanternPoster.jpg`, `LanternStage.png`, and `灯り_ライブ.jpg` under **Projects → Lantern Festival**. It shows how someone can teach Cleanup Crew which files belong together. This rule and its sample files are only in the video; they are not shipped with the app.
 
@@ -56,8 +56,8 @@ The local profile lives at `~/Library/Application Support/CleanupCrew/Profiles/S
 Use macOS 14 or later and a Swift 6 toolchain from Xcode or its command-line tools. The Swift package has no external dependencies.
 
 ```sh
-git clone https://github.com/Neonat/cleanupcrew-public.git
-cd cleanupcrew-public
+git clone https://github.com/Neonat/cleanupcrew.git
+cd cleanupcrew
 Scripts/build-app.sh
 ```
 
