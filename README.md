@@ -8,9 +8,9 @@ Cleanup Crew starts with general file categories. Add your own projects, subject
 
 ## Video
 
-**[Click the cover to watch the 24-second demo](https://neonat.github.io/cleanupcrew/#demo)** · [Watch the 12-second reel](https://neonat.github.io/cleanupcrew/#reel)
+**[Click the cover to watch the 24-second demo](https://neonat.github.io/cleanupcrew/?autoplay=1#demo)** · [Watch the 12-second reel](https://neonat.github.io/cleanupcrew/#reel)
 
-[![Watch the 24-second Cleanup Crew demo showing how one rule groups Lantern Festival files](docs/media/lantern-festival-poster-play.jpg)](https://neonat.github.io/cleanupcrew/#demo "Watch the Cleanup Crew demo")
+[![Watch the 24-second Cleanup Crew demo showing how one rule groups Lantern Festival files](docs/media/lantern-festival-poster-play.jpg)](https://neonat.github.io/cleanupcrew/?autoplay=1#demo "Watch the Cleanup Crew demo")
 
 **You know they belong together. Now Cleanup Crew does too.** The video follows an example rule that groups `LanternMix.wav`, `LanternPoster.jpg`, `LanternStage.png`, and `灯り_ライブ.jpg` under **Projects → Lantern Festival**. It shows how someone can teach Cleanup Crew which files belong together. This rule and its sample files are only in the video; they are not shipped with the app.
 
